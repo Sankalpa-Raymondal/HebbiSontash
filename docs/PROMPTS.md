@@ -92,3 +92,20 @@ Every prompt given to Claude Code for this project, verbatim, in order. Append n
 54. > uv run python -c "from openai import OpenAI; from dotenv import load_dotenv; load_dotenv(); print([m.id for m in OpenAI().models.list() if 'astra' in m.id])"
 > ['gpt-6.2-astra', 'gpt-6.2-astra-healthcare', 'gpt-6-astra', 'gpt-6-astra-healthcare', 'gpt-6.3-astra', 'gpt-6.3-astra-healthcare']
 58. > make sure the documentation is done. make sure that we are using Hebbian RUA for this control, and that we are using astra 6.3 chat cpt for control
+55. > where is the video of the camera?
+56. > the video stream is important for our project, it needs to be sent to rua camera. help me set it up again.
+59. > go with option 1, fix the puller grip
+60. > what the hell are you doing? why are you changing the pads? we dont have that option!
+61. > add another camera adding a secondary view. we have it. let me show you a picture. i just airdropped you the other camera we have. now run another simulation in mujoco with the the uneven blocks and with friction. now we have additional camera so that you can see grip properly, adn then also using chat gpt astra 6.3. please try it.
+62. > we are using stock rigid jaws.
+63. > i have the credits added already!
+64. > (screenshot: OpenAI billing, $100 promotional credit applied 20 Dec 2026)
+65. > the rua should also use astra 6.3 please. please try again.
+66. > the stupid robot is not able to place gripper properly. you need to keep around 10 mm of clearance between the gripper and the block. please try.
+67. > it is not able to pinch
+68. > you better fix the soft grippers thing. remove it. we never planned to use soft grippers.
+69. > are the open ai astra 6.3 api credits even being used?
+70. > go through hebbian rua set up docs and help me ensure i set up the chat gpt properly.
+71. > after gripping the block, you should ask the chat gpt ai 6.3 to move it back smoothly parallel to the other blocks so that it dos not interfere with other blocks.
+57. > help me ensure that the chatgpt 6.3 is working with the rua in the mujoco simulatio? please help me check. this is very important.
+72. > did it crash

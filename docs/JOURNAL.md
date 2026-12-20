@@ -152,3 +152,8 @@ separates loose vs tight blocks, push works; extraction (puller grip) is the rem
   the rules + JSON state and calls `tower_state`, `poke_block`, `extract_block`, `finish`; each tool runs the
   RUA code above. Text only, `JENGA_MAX_TURNS`=14 cap, every turn logged to `runs/sim/jenga_agent_log.jsonl`.
 - | 19 | First call to `gpt-6.3-astra` → **HTTP 429 "You have no credits remaining"** | the OpenAI key in `.env` is on an org with no credits | user to add hackathon credits / swap key; scripted `app/jenga.py` still runs |
+
+## 11. GPT-6.3 Astra + RUA agent works in MuJoCo
+- **Stuck:** `app/agent.py` failed with `No module named 'opentelemetry.exporter'`. **Fix:** added `opentelemetry-api`, `-sdk` and `-exporter-otlp-proto-http` (as the RUA example's pyproject lists them).
+- **Check 1 (read only):** `agent.py --provider openai --no-record "Read the arm state…"`. Astra reported joints `[-0.1, -100.0, 89.2, 76.9, -88.9]°` and gripper 0.099, an **exact match** with `rua state`.
+- **Check 2 (motion):** "Rotate shoulder pan to +15°, one move". Astra used one move, reported 13.7° at completion with the other joints within 0.1°, and `rua state` then read **14.6°**, holding. The full chain works in sim: GPT-6.3 Astra → RUA tools → server → MuJoCo.
