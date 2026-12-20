@@ -71,3 +71,7 @@ Every prompt given to Claude Code for this project, verbatim, in order. Append n
 50. > no i mean that when the arm is moving it should not collide. 
 >
 > i also connected a camera to the setup . here is what we will do. we will use that camera to get feedback of the performance of the robot in real life. you can record a video, do double confirm that the camera has a good vantage point.
+51. > can i connect another camera to an already existing hebbian cloud workspace? it will help us. i wil try to send it from here.
+52. > there is a tool called rua camera invite, help me publish to rua cloud please
+53. > it's live, take a snapshot to check
+    > add instructions and push to github please, so others can learn from it.

@@ -50,6 +50,28 @@ uv run python app/pick_cup.py --dry-run     # previews only
 uv run python app/pick_cup.py --speed 0.25  # hand on the e-stop
 ```
 
+### Add an extra camera to the cloud robot (no build needed)
+Stream any webcam, phone or tablet into the robot's RUA Cloud room as a named camera,
+next to the built-in wrist camera (`host4_arm1_wrist`).
+```sh
+uv run rua camera invite overhead --robot host4-robot1   # prints a private URL
+open "<that URL>"            # or send it to a phone / scan the QR from --raw
+```
+1. In the page, allow camera access, pick the camera (e.g. **Streaming Webcams**, not the FaceTime one) and start publishing.
+2. Keep the tab open, because closing it stops the stream.
+3. Check it from any signed-in machine:
+   ```sh
+   uv run rua camera snapshot overhead --robot host4-robot1 --out runs/real/overhead.jpg
+   ```
+
+Notes:
+- The label is the camera name: 1–40 lowercase letters, digits or `_`. The `sim_` prefix is reserved.
+- Each invite holds a one-hour publishing token. When it expires, run `camera invite` again and open the new link.
+- The URL contains a token, so don't paste it in public places.
+- While the browser holds the USB webcam, `app/extcam.py` can't open it. Use `rua camera snapshot overhead` instead.
+- Agent runs can then use `--camera wrist --camera overhead`.
+- Other options are the cloud UI (**Workspace → Camera setup → Remote camera → Create invite**), or `camera publish` from a RUA checkout. For both, see `vendor/rua/docs/cameras.md`.
+
 ## Real SO-101 (self-hosted, if not using cloud)
 See [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) and `vendor/rua/docs/getting-started.md`.
 Calibrate with the `so101 setup` CLI (torque off, arm supported). Keep a hand on the power cutoff.
