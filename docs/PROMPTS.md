@@ -68,3 +68,6 @@ Every prompt given to Claude Code for this project, verbatim, in order. Append n
 47. > are we using rua for planning? should we use any other mcp server or somehting?
 48. > what does this rua do?
 49. > when the robot moves up it collides with the cup. make a rule to avoid that.
+50. > no i mean that when the arm is moving it should not collide. 
+>
+> i also connected a camera to the setup . here is what we will do. we will use that camera to get feedback of the performance of the robot in real life. you can record a video, do double confirm that the camera has a good vantage point.

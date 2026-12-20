@@ -58,7 +58,7 @@ def grasp_at(x: float, y: float) -> GraspOrientation:
                             jaw_yaw_radians=(math.pi / 2 + phi) % (2 * math.pi))
 PINCH_DEPTH = 0.02  # fingertips this far below the rim
 ABOVE = 0.03  # clearance above the rim when travelling
-STEP = 0.01  # waypoint spacing for straight vertical moves near the cup
+STEP = 0.01  # waypoint spacing along every straight leg of a move
 SHIFT = 0.05  # place 5 cm right (-Y) if reachable, else 5 cm left (+Y)
 app = App(help="Home -> detect cup -> pick -> place 5 cm right (else left).", version_flags=())
 
@@ -118,55 +118,57 @@ async def main(*, stage: Literal["home", "look", "all"] = "all",
         place_dy = -SHIFT if ok_r else +SHIFT
         print("place:", "5 cm RIGHT" if ok_r else "right not reachable -> 5 cm LEFT")
 
-        async def move(p, s=0.35, why=""):
-            r = await arm.run_job([JobMove(goal=JobPoseGoal(position=p, orientation=grasp_at(p[0], p[1])),
-                                           max_joint_speed=s)], purpose=why)
-            if not isinstance(r.phase, JobRunCompleted):
-                raise SystemExit(f"{why} did not complete: {r.phase}")
+        # COLLISION RULE (every arm move): RUA plans in joint space and knows nothing about the cup, so
+        # a plain pose-to-pose move arcs and can sweep the fingers (or the carried cup) through it.
+        # So every move is up -> across -> down: rise straight up to a safe height above the rim,
+        # travel level at that height, then drop straight down. Each leg is pinned with a waypoint
+        # every STEP metres so the hand cannot bow off the line, and the arm stops at each corner.
+        safe_z = z_above
 
-        # RULE: near the cup, move only in a STRAIGHT VERTICAL line. RUA plans in joint space and has
-        # no model of the cup, so a plain pose-to-pose move arcs and swings the fingers through the
-        # wall (seen when lifting/clearing the rim). Pin the path with a waypoint every STEP metres.
-        async def straight(p0, p1, s, why):
-            if (p0[0], p0[1]) != (p1[0], p1[1]):
-                raise ValueError(f"{why}: near-cup moves must be vertical (same x, y)")
-            n = max(1, math.ceil(abs(p1[2] - p0[2]) / STEP))
-            pts = [[p0[0], p0[1], p0[2] + (p1[2] - p0[2]) * i / n] for i in range(1, n)]
-            orient = grasp_at(p1[0], p1[1])
-            r = await arm.run_job([JobMove(
-                waypoints=[JobWaypoint(at=JobPoseGoal(position=p, orientation=orient)) for p in pts],
-                goal=JobPoseGoal(position=p1, orientation=orient), max_joint_speed=s)], purpose=why)
-            if not isinstance(r.phase, JobRunCompleted):
-                raise SystemExit(f"{why} did not complete: {r.phase}")
+        def leg(a, b):
+            n = max(1, math.ceil(math.dist(a, b) / STEP))
+            pts = [[a[k] + (b[k] - a[k]) * i / n for k in range(3)] for i in range(1, n + 1)]
+            pose = lambda q: JobPoseGoal(position=q, orientation=grasp_at(q[0], q[1]))
+            return [JobWaypoint(at=pose(q)) for q in pts[:-1]], pose(pts[-1])
 
-        def cup_xyz():  # sim only: ground truth to catch a rim collision
+        def cup_xyz():  # sim only: ground truth used to catch collisions
             import json
             return json.load(open("/tmp/hebbian-server/cup.json"))["cup_xyz"] if vision.is_sim() else None
+
+        async def move(p, s=0.3, why="", holding=False):
+            cur = list((await arm.state()).tool.position)
+            h = max(safe_z, p[2])  # level travel height (tilted reach tops out near 12 cm)
+            corners = [cur, [cur[0], cur[1], h], [p[0], p[1], h], list(p)]
+            jobs = []
+            for a, b in zip(corners, corners[1:]):
+                if math.dist(a, b) > 1e-3:
+                    wps, goal = leg(a, b)
+                    jobs.append(JobMove(waypoints=wps, goal=goal, max_joint_speed=s))
+            before = cup_xyz()
+            r = await arm.run_job(jobs, purpose=why)
+            if not isinstance(r.phase, JobRunCompleted):
+                raise SystemExit(f"{why} did not complete: {r.phase}")
+            if before and not holding:  # the cup must not move unless we are carrying it
+                d = math.dist(before, cup_xyz())
+                print(f"   [{why}] cup moved {d * 1000:.1f} mm" + ("  <-- COLLISION" if d > 0.005 else ""))
+                if d > 0.005:
+                    raise SystemExit(f"collision during '{why}': cup pushed {d * 1000:.0f} mm")
 
         pick, place = poses(0.0), poses(place_dy)
         await move(pick["above"], why="above the rim")
         await arm.run_job([JobGripper(gripper_opening=OPEN)], purpose="open")
-        await straight(pick["above"], pick["pinch"], 0.2, "fixed finger into the cup, moving finger outside")
+        await move(pick["pinch"], 0.2, "fixed finger into the cup, moving finger outside")
         if vision.is_sim():
             vision.snapshot(run_dir / "pinch_open_side.jpg", "side")
-            import json; jg = json.load(open("/tmp/hebbian-server/cup.json"))["jaw_geoms"]
-            print("wall y~", round(cy - r_wall, 4), {k.split("_")[1][:4] + k[-3:]: (v["xyz"], v["size"]) for k, v in jg.items()})
         if os.environ.get("STOP_AT_PINCH"): return
         g = await arm.run_job([JobGripper(gripper_opening=0.0)], purpose="pinch the rim")
         if vision.is_sim():
             vision.snapshot(run_dir / "pinch_closed_side.jpg", "side")
         print("pinched; gripper opening", round((await arm.state()).gripper_opening, 2), type(g.phase).__name__)
-        await straight(pick["pinch"], pick["above"], 0.2, "lift")
-        await move(place["above"], 0.25, "carry 5 cm")
-        set_down = [place["pinch"][0], place["pinch"][1], z_pinch + 0.003]
-        await straight(place["above"], set_down, 0.15, "set down")
+        await move(place["above"], 0.2, "lift and carry 5 cm", holding=True)
+        await move([place["pinch"][0], place["pinch"][1], z_pinch + 0.003], 0.15, "set down", holding=True)
         await arm.run_job([JobGripper(gripper_opening=OPEN)], purpose="release")
-        before = cup_xyz()
-        await straight(set_down, place["above"], 0.2, "clear the rim")
-        if before:
-            after = cup_xyz()
-            d = math.dist(before, after)
-            print(f"clear-the-rim check: cup moved {d * 1000:.1f} mm" + ("  <-- COLLISION" if d > 0.005 else " (ok)"))
+        await move(place["above"], 0.2, "clear the rim")
         await go_home(arm)
         img2 = vision.snapshot(run_dir / "after.jpg")
         det2 = vision.detect_cup(img2)

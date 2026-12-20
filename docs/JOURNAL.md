@@ -92,3 +92,8 @@ Setup: the arm (Hebbian SO-101 with wrist camera) connects to a Raspberry Pi, wh
 - Rule (`straight()` in `app/cup_task.py`): every move into or out of the cup (descend, lift, set down, clear the rim) must be vertical (same x, y) and is pinned with a `JobWaypoint` every 1 cm. Only the travel at rim + 3 cm uses a plain move. In sim, the "clear the rim" step checks the cup moved < 5 mm.
 - Sim result (`SCENE=papercup scripts/sim.sh`): cup moved 0.0 mm while clearing the rim; placed 5.4 cm right.
 - Note: the default `SCENE=cup` is the old rigid cup; the rim pinch only works with `SCENE=papercup`.
+- **Update: the rule now covers every arm move, not just moves near the cup.** `move()` always goes up → across → down: straight up to rim + 3 cm, level across at that height, straight down, with a waypoint every 1 cm and a stop at each corner. Travel height is capped at rim + 3 cm because the 70° tilted reach tops out near 12 cm (going higher made the first move fail). In sim, any move not carrying the cup aborts if the cup is pushed > 5 mm. Sim run: 0.0 mm, 0.0 mm, then 2.2 mm (the cup settling after release); placed 5.3 cm right.
+
+## 10. External camera for real-world feedback
+- A USB webcam ("Streaming Webcams", 1280×720) is plugged into the laptop. `app/extcam.py snap|record` saves to `runs/real/`, and code can use `extcam.start(path)` / `extcam.stop(proc)`. The device is found by name, not index.
+- First vantage check (`runs/real/extcam_check.jpg`): **not good yet.** The camera looks straight down from just above the arm, which fills about half the frame. The base and gripper are cut off, the cup sits at the right edge next to a phone, and a rising arm will block the view and could hit the camera.
