@@ -45,3 +45,4 @@ Every prompt given to Claude Code for this project, verbatim, in order. Append n
 31. > document all that has been, even where i got stuck. 
     > uv run python app/gripper_test.py
 32. > (pasted) gripper_test.py -> HTTP 409: This server requires recording
+33. > movement is working. commit everything to git for hebbisontash.

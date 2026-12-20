@@ -58,11 +58,12 @@ Setup: the arm (Hebbian SO-101 with wrist camera) connects to a Raspberry Pi, wh
 | Enable | `uv run rua enable` | **Stuck:** needs the arm name. `uv run rua enable host4-robot1-arm1` worked; the arm now holds its pose. The pan read −12.5° before and +1.2° after. |
 | Python access | `app/gripper_test.py` | **Stuck:** `HTTP 401: Sign in to access shared Workspaces`. The SDK does **not** read `RUA_API_TOKEN` from the environment; it must be passed as `RuaClient(bearer_token=...)`. **Fix:** `app/cloud.py` (`cloud.client()`) gets a token from `rua auth token`. A read-only state check now works. |
 | First motion | `uv run python app/gripper_test.py` | **Stuck:** `HTTP 409: This server requires recording`. **Fix:** RUA Cloud sessions must use `record=True` (never `--no-record` on the real arm). |
+| First motion (retry) | `uv run python app/gripper_test.py` | **WORKS.** The real gripper opened and closed. The full chain works: laptop → RUA Cloud → Pi → SO-101. |
 
 **Safety routine:** clear about 40 cm around the arm, keep a hand on power, and use `uv run rua stop` to halt. `uv run rua disable` returns to rest and turns torque off.
 
 ## Next
-1. Gripper test on the real arm, then `pick_cup.py --dry-run` on the real arm, then a slow real pick (`--speed 0.25`). The jaw offset needs re-measuring on the real gripper.
+1. ~~Gripper test on the real arm~~ (done). Next: `pick_cup.py --dry-run` on the real arm, then a slow real pick (`--speed 0.25`). The jaw offset needs re-measuring on the real gripper.
 2. Finish the underarm throw in the sim, then try it carefully on hardware.
 3. An OpenAI agent layer (required) and a Supabase run log (sponsor judge).
 4. 15:30 onwards: video, posts, submission.
