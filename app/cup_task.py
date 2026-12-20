@@ -24,6 +24,7 @@ from hebbian_rua.client.contract.server_api import (
     JobMove,
     JobPoseGoal,
     JobRunCompleted,
+    JobWaypoint,
     PosePreviewCandidate,
     PreviewPose,
     PreviewRefused,
@@ -57,6 +58,7 @@ def grasp_at(x: float, y: float) -> GraspOrientation:
                             jaw_yaw_radians=(math.pi / 2 + phi) % (2 * math.pi))
 PINCH_DEPTH = 0.02  # fingertips this far below the rim
 ABOVE = 0.03  # clearance above the rim when travelling
+STEP = 0.01  # waypoint spacing for straight vertical moves near the cup
 SHIFT = 0.05  # place 5 cm right (-Y) if reachable, else 5 cm left (+Y)
 app = App(help="Home -> detect cup -> pick -> place 5 cm right (else left).", version_flags=())
 
@@ -122,10 +124,29 @@ async def main(*, stage: Literal["home", "look", "all"] = "all",
             if not isinstance(r.phase, JobRunCompleted):
                 raise SystemExit(f"{why} did not complete: {r.phase}")
 
+        # RULE: near the cup, move only in a STRAIGHT VERTICAL line. RUA plans in joint space and has
+        # no model of the cup, so a plain pose-to-pose move arcs and swings the fingers through the
+        # wall (seen when lifting/clearing the rim). Pin the path with a waypoint every STEP metres.
+        async def straight(p0, p1, s, why):
+            if (p0[0], p0[1]) != (p1[0], p1[1]):
+                raise ValueError(f"{why}: near-cup moves must be vertical (same x, y)")
+            n = max(1, math.ceil(abs(p1[2] - p0[2]) / STEP))
+            pts = [[p0[0], p0[1], p0[2] + (p1[2] - p0[2]) * i / n] for i in range(1, n)]
+            orient = grasp_at(p1[0], p1[1])
+            r = await arm.run_job([JobMove(
+                waypoints=[JobWaypoint(at=JobPoseGoal(position=p, orientation=orient)) for p in pts],
+                goal=JobPoseGoal(position=p1, orientation=orient), max_joint_speed=s)], purpose=why)
+            if not isinstance(r.phase, JobRunCompleted):
+                raise SystemExit(f"{why} did not complete: {r.phase}")
+
+        def cup_xyz():  # sim only: ground truth to catch a rim collision
+            import json
+            return json.load(open("/tmp/hebbian-server/cup.json"))["cup_xyz"] if vision.is_sim() else None
+
         pick, place = poses(0.0), poses(place_dy)
         await move(pick["above"], why="above the rim")
         await arm.run_job([JobGripper(gripper_opening=OPEN)], purpose="open")
-        await move(pick["pinch"], 0.2, "fixed finger into the cup, moving finger outside")
+        await straight(pick["above"], pick["pinch"], 0.2, "fixed finger into the cup, moving finger outside")
         if vision.is_sim():
             vision.snapshot(run_dir / "pinch_open_side.jpg", "side")
             import json; jg = json.load(open("/tmp/hebbian-server/cup.json"))["jaw_geoms"]
@@ -135,11 +156,17 @@ async def main(*, stage: Literal["home", "look", "all"] = "all",
         if vision.is_sim():
             vision.snapshot(run_dir / "pinch_closed_side.jpg", "side")
         print("pinched; gripper opening", round((await arm.state()).gripper_opening, 2), type(g.phase).__name__)
-        await move(pick["above"], 0.2, "lift")
+        await straight(pick["pinch"], pick["above"], 0.2, "lift")
         await move(place["above"], 0.25, "carry 5 cm")
-        await move([place["pinch"][0], place["pinch"][1], z_pinch + 0.003], 0.15, "set down")
+        set_down = [place["pinch"][0], place["pinch"][1], z_pinch + 0.003]
+        await straight(place["above"], set_down, 0.15, "set down")
         await arm.run_job([JobGripper(gripper_opening=OPEN)], purpose="release")
-        await move(place["above"], 0.2, "clear the rim")
+        before = cup_xyz()
+        await straight(set_down, place["above"], 0.2, "clear the rim")
+        if before:
+            after = cup_xyz()
+            d = math.dist(before, after)
+            print(f"clear-the-rim check: cup moved {d * 1000:.1f} mm" + ("  <-- COLLISION" if d > 0.005 else " (ok)"))
         await go_home(arm)
         img2 = vision.snapshot(run_dir / "after.jpg")
         det2 = vision.detect_cup(img2)

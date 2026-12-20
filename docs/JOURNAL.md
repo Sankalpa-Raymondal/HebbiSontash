@@ -85,3 +85,10 @@ Setup: the arm (Hebbian SO-101 with wrist camera) connects to a Raspberry Pi, wh
 - Fix (sim only): `sim/profiles/sim-soft.toml` closes to `-0.17` rad (URDF limit); wall 5 mm; gripper opens only to 0.4 (user: "you dont need to open the arm so much"); fixed finger placed 1.5 mm inside the wall at pinch height.
 - Result: cup lifted ~5 cm, carried and set down upright **5.3 cm right**. Video: `media/sim_cup_task.mp4`.
 - Real arm has no TPU pads either → expect the same gap; check the real closed position before trusting a rim pinch.
+
+## 9. Rule: straight vertical moves near the cup
+- Symptom: lifting off the cup (after the pinch / after release) swept the fingers into the cup wall.
+- Cause: RUA plans pose-to-pose moves in **joint space** and has no model of the cup, so the tool path arcs instead of going straight up.
+- Rule (`straight()` in `app/cup_task.py`): every move into or out of the cup (descend, lift, set down, clear the rim) must be vertical (same x, y) and is pinned with a `JobWaypoint` every 1 cm. Only the travel at rim + 3 cm uses a plain move. In sim, the "clear the rim" step checks the cup moved < 5 mm.
+- Sim result (`SCENE=papercup scripts/sim.sh`): cup moved 0.0 mm while clearing the rim; placed 5.4 cm right.
+- Note: the default `SCENE=cup` is the old rigid cup; the rim pinch only works with `SCENE=papercup`.

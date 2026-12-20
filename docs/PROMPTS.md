@@ -67,3 +67,4 @@ Every prompt given to Claude Code for this project, verbatim, in order. Append n
 46. > the arm is till not pinching. make it such that I speak with just the project manager. what should i do for that?
 47. > are we using rua for planning? should we use any other mcp server or somehting?
 48. > what does this rua do?
+49. > when the robot moves up it collides with the cup. make a rule to avoid that.
