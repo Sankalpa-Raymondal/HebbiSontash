@@ -9,7 +9,7 @@ from hebbian_rua.client.contract.server_api import ArmMode, JobGripper, JobRunCo
 
 
 async def main() -> None:
-    async with cloud.client() as server, server.session(record=True)  # RUA Cloud requires recording:
+    async with cloud.client() as server, server.session(record=True):  # RUA Cloud requires recording
         arm = server.arm(await server.resolve_arm_name(None))
         state = await arm.state()
         print(f"arm {arm.name}: mode={state.mode}, gripper={state.gripper_opening:.2f}")
