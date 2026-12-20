@@ -1,0 +1,14 @@
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.pyc
+vendor/
+recordings/
+*.mp4
+.DS_Store
+supabase/.temp/
+# arm calibration is per-arm and private (per RUA docs)
+arms/
+calibration*.json
