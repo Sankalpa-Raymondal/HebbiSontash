@@ -1,0 +1,12 @@
+{
+  "deployment": {
+    "mode": "simulator"
+  },
+  "arms": {
+    "arm": {
+      "source": "profile",
+      "profile": "sim-soft.toml",
+      "profile_arm": "arm"
+    }
+  }
+}

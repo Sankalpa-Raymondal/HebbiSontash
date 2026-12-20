@@ -13,3 +13,10 @@ Every prompt given to Claude Code for this project, verbatim, in order. Append n
 7. > set up a public github also and set it up so i can share it with my team. mates.
 8. > if the wifi is bad, tell me and i will use my phone to give hotspot.
 9. > keep a constraint to not use too much ai credits i dont want you to use too many stuff. constraints help with creativity. also combine all the prompts and keep in the repositiory to remember what prompts i have used.
+10. > we have the stock so101 
+    > do a simple pick and place first. simulate it first, then i will connect it to the robot arm. 
+    > go go gog
+11. > just like pick a cup for now.
+12. > whats up?
+13. > show me the simulation!
+14. > how to accelerate this development? do you see any issue?

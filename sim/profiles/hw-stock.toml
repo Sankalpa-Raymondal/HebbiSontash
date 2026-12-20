@@ -1,0 +1,4 @@
+# Real stock SO-101 (no soft gripper / camera assembly). Fill in after `so101 setup` or LeRobot calibration.
+extends = "so101"
+name = "hebbisontash-so101"
+arms = ["arm"]

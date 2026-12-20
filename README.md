@@ -13,13 +13,19 @@ git clone <this repo> && cd HebbiSontash
 ```
 
 ## Run in simulation (no arm needed)
-Three terminals:
 ```sh
-./scripts/sim.sh server     # wait for "Simulator plant sockets are ready" (first build is slow)
-./scripts/sim.sh plant
-uv run python app/agent.py --provider openai "Wave hello" --no-record
+./scripts/sim.sh                                   # server + MuJoCo cup scene + 3D window (VIEW=0 headless)
+uv run python app/pick_cup.py --no-record --dry-run  # preview all poses, no motion
+uv run python app/pick_cup.py --no-record            # pick the cup, place on the green coaster
 ```
-Viewer: http://127.0.0.1:8793/viewer/
+Cup position is written to `/tmp/hebbian-server/cup.json`. Sim uses the soft-gripper model
+(the MuJoCo fixture only ships that one); our real arm is stock — Cartesian code is the same.
+
+Gotchas we hit:
+- Python **3.14** required (SDK crashes on 3.12).
+- RUA `main` moved controllers out of `server.json`; we provision via `rua operator controllers apply` (see `scripts/sim.sh`).
+- Top-down reach tops out ~7 cm high at ~20 cm reach; jaw yaw aligned with the reach direction is unreachable — use 90°.
+- From the rest pose the jaws can be blocked and a gripper job still says "completed" — `pick_cup.py` checks measured opening.
 
 ## Real SO-101
 See [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) and `vendor/rua/docs/getting-started.md`.
