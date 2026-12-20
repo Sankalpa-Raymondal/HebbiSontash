@@ -27,7 +27,7 @@ until grep -q "plant sockets are ready" "$WORK/server.log"; do sleep 1; done
 
 cd "$RUA"
 if [ "${VIEW:-1}" = 1 ]; then PY=(.venv/bin/mjpython); ARGS=(--view); else PY=(uv run --locked python); ARGS=(); fi
-"${PY[@]}" "$ROOT/sim/run_cup.py" --socket-directory "$WORK" "${ARGS[@]}" > "$WORK/plant.log" 2>&1 &
+"${PY[@]}" "$ROOT/sim/run_cup.py" --socket-directory "$WORK" ${ARGS[@]+"${ARGS[@]}"} > "$WORK/plant.log" 2>&1 &
 PLANT=$!; echo $PLANT > "$CONF/plant.pid"
 cd "$ROOT"
 until uv run rua state --raw 2>/dev/null | grep -q measured_joints; do sleep 2; done

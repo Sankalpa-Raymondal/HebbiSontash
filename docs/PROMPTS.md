@@ -20,3 +20,9 @@ Every prompt given to Claude Code for this project, verbatim, in order. Append n
 12. > whats up?
 13. > show me the simulation!
 14. > how to accelerate this development? do you see any issue?
+15. > make the simulation work first. i will share the images of the set up now.
+16. > spend upto 10 mins on this.
+17. > i sent two pics of the pi set up and the robot arm being used. move it overt to this repository. 
+    > also record a video of the simulation working and save it .
+18. > also, we are using rua cloud right? 
+    > and show me website you are using as guide for this.

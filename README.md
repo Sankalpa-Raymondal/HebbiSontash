@@ -27,7 +27,26 @@ Gotchas we hit:
 - Top-down reach tops out ~7 cm high at ~20 cm reach; jaw yaw aligned with the reach direction is unreachable — use 90°.
 - From the rest pose the jaws can be blocked and a gripper job still says "completed" — `pick_cup.py` checks measured opening.
 
-## Real SO-101
+## Our setup
+| Arm (Hebbian SO-101, wrist camera, table clamp) | Raspberry Pi controller |
+|---|---|
+| ![arm](docs/images/setup-9187.jpg) | ![pi](docs/images/setup-9188.jpg) |
+
+Sim run (sped up): [media/sim_pick_cup.mp4](media/sim_pick_cup.mp4) — motion sequence works; the cup currently tips out of the jaws in sim.
+
+## Real arm via RUA Cloud (organizer-hosted on the Pi)
+No local server or calibration needed. See `vendor/rua/docs/cloud-quickstart.md`.
+```sh
+uv run rua auth login            # browser sign-in with the email you registered
+uv run rua arms robots           # find our robot id
+uv run rua select ROBOT_ID && uv run rua state
+export RUA_API_URL=<API origin printed at sign-in> RUA_ROBOT=ROBOT_ID
+export RUA_API_TOKEN="$(uv run rua auth token --api-url "$RUA_API_URL" | jq -er .access_token)"
+uv run python app/pick_cup.py --dry-run     # previews only
+uv run python app/pick_cup.py --speed 0.25  # hand on the e-stop
+```
+
+## Real SO-101 (self-hosted, if not using cloud)
 See [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) and `vendor/rua/docs/getting-started.md`.
 Calibrate with the `so101 setup` CLI (torque off, arm supported). Keep a hand on the power cutoff.
 

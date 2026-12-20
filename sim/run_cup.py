@@ -17,6 +17,10 @@ run.MujocoSettings = CupSettings
 
 # --view opens MuJoCo's 3D window (macOS: must run under mjpython).
 VIEW = "--view" in sys.argv
+# RECORD_VIDEO=path.mp4 renders the overview camera to a video (~30 fps).
+import os  # noqa: E402
+
+RECORD = os.environ.get("RECORD_VIDEO")
 if VIEW:
     sys.argv.remove("--view")
 
@@ -29,6 +33,28 @@ def _serve_plants_tracking_cup(model, data, arms, socket_directory, after_step=N
 
     body = model.body("cup").id
     viewer = None
+    recorder = None
+    if RECORD:
+        import subprocess
+
+        import mujoco
+
+        width, height = 960, 720
+        renderer = mujoco.Renderer(model, height, width)
+        cam = mujoco.MjvCamera()
+        cam.azimuth, cam.elevation, cam.distance = 140, -28, 0.75
+        cam.lookat[:] = [0.15, 0.0, 0.04]
+        # Fragmented MP4 stays playable even if the plant is killed mid-recording.
+        ffmpeg = subprocess.Popen(
+            ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
+             "-s", f"{width}x{height}", "-r", "30", "-i", "-", "-c:v", "libx264",
+             "-pix_fmt", "yuv420p", "-movflags", "frag_keyframe+empty_moov", RECORD],
+            stdin=subprocess.PIPE,
+        )
+
+        def recorder():
+            renderer.update_scene(data, camera=cam)
+            ffmpeg.stdin.write(renderer.render().tobytes())
     if VIEW:
         import mujoco.viewer
 
@@ -43,6 +69,8 @@ def _serve_plants_tracking_cup(model, data, arms, socket_directory, after_step=N
         steps += 1
         if steps % 40 == 0:
             out.write_text(json.dumps({"cup_xyz": [round(float(v), 4) for v in data.xpos[body]]}))
+        if recorder is not None and steps % 7 == 0:
+            recorder()
         if viewer is not None and steps % 7 == 0:  # ~30 fps at 5 ms physics steps
             viewer.sync()
         if after_step:

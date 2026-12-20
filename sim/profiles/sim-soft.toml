@@ -1,2 +1,6 @@
 extends = ["so101-sim-only-no-real-arm", "so101-soft-gripper-camera-assembly"]
 name = "so101-mujoco"
+
+[gripper]
+# Sim only: the default 0.1 cap lets a 30 g cup slip out of the MuJoCo soft jaws.
+force_fraction = 0.5

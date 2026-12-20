@@ -12,3 +12,4 @@ supabase/.temp/
 # arm calibration is per-arm and private (per RUA docs)
 arms/
 calibration*.json
+!media/*.mp4
