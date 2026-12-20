@@ -57,7 +57,7 @@ Setup: the arm (Hebbian SO-101 with wrist camera) connects to a Raspberry Pi, wh
 | Connect | `uv run rua connect` | Session active (recording on) |
 | Enable | `uv run rua enable` | **Stuck:** needs the arm name. `uv run rua enable host4-robot1-arm1` worked; the arm now holds its pose. The pan read −12.5° before and +1.2° after. |
 | Python access | `app/gripper_test.py` | **Stuck:** `HTTP 401: Sign in to access shared Workspaces`. The SDK does **not** read `RUA_API_TOKEN` from the environment; it must be passed as `RuaClient(bearer_token=...)`. **Fix:** `app/cloud.py` (`cloud.client()`) gets a token from `rua auth token`. A read-only state check now works. |
-| First motion | `uv run python app/gripper_test.py` | **Pending.** The arm's last command is still `enable`, so the gripper test hasn't reached the arm yet. |
+| First motion | `uv run python app/gripper_test.py` | **Stuck:** `HTTP 409: This server requires recording`. **Fix:** RUA Cloud sessions must use `record=True` (never `--no-record` on the real arm). |
 
 **Safety routine:** clear about 40 cm around the arm, keep a hand on power, and use `uv run rua stop` to halt. `uv run rua disable` returns to rest and turns torque off.
 

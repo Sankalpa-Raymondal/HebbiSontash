@@ -44,3 +44,4 @@ Every prompt given to Claude Code for this project, verbatim, in order. Append n
 30. > (pasted) gripper_test.py -> HTTP 401: Sign in to access shared Workspaces
 31. > document all that has been, even where i got stuck. 
     > uv run python app/gripper_test.py
+32. > (pasted) gripper_test.py -> HTTP 409: This server requires recording
