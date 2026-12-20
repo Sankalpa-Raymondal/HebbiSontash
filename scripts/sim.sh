@@ -5,6 +5,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 RUA="$ROOT/vendor/rua"
 export PATH="$HOME/.cargo/bin:$PATH"
+# Always talk to the LOCAL sim server, even if `rua select` saved the cloud robot.
+export RUA_API_URL=http://127.0.0.1:8792; unset RUA_ROBOT RUA_API_TOKEN
 CONF="$HOME/.config/rua-hack"; umask 077; mkdir -p "$CONF"
 [ -f "$CONF/operator-token" ] || openssl rand -hex 32 > "$CONF/operator-token"
 export RUA_MANAGEMENT_TOKEN="$(cat "$CONF/operator-token")"

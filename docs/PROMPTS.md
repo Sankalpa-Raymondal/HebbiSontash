@@ -46,3 +46,24 @@ Every prompt given to Claude Code for this project, verbatim, in order. Append n
     > uv run python app/gripper_test.py
 32. > (pasted) gripper_test.py -> HTTP 409: This server requires recording
 33. > movement is working. commit everything to git for hebbisontash.
+34. > let us try to pick up a cup now. 
+    > the stupid video is too long. trim it please. 
+    > i think the pick_cup might not be ready yet. we are using only the camera from the arm it seems. make sure to divide the work as follows: 
+    > 1. make the robot arm in a home position where it sits upright and sees the table infront of it. 
+    > 2. make it detect a cup. 
+    > 3. pick it up and then drip it 5 cm to the right if it is in the workspace. else keep it 5 cm left. 
+    > go gogogogogogogog
+35. > show the test in simulation first. my teammate is using the robot arm now.
+36. > i sent a picture of the cup being used.
+37. > i have also added a camera to show what is going on. we can record for our use to experiment it later.
+38. > the robot arm does not have tpu rims, just letting you know.
+39. > what is the status now?
+40. > show a video atleast
+41. > show me the simluation
+42. > why is the cup upside down you idiot? put it right side up
+43. > record that the ai put the cup upside down.
+44. > bro you got to grip the cup. and you dont need to open the arm so much.
+45. > bro you got to grip the cup. and you dont need to open the arm so much.
+46. > the arm is till not pinching. make it such that I speak with just the project manager. what should i do for that?
+47. > are we using rua for planning? should we use any other mcp server or somehting?
+48. > what does this rua do?

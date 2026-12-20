@@ -36,6 +36,12 @@ def _serve_plants_tracking_cup(model, data, arms, socket_directory, after_step=N
     import json
 
     body = model.body("cup").id
+    import mujoco as _mj
+    for _i in range(model.ngeom):
+        _b = _mj.mj_id2name(model, _mj.mjtObj.mjOBJ_BODY, model.geom_bodyid[_i]) or ""
+        _n = _mj.mj_id2name(model, _mj.mjtObj.mjOBJ_GEOM, _i) or ""
+        if "jaw" in _b or "gripper" in _b or _n in ("cup_wall0", "cup_base", "floor"):
+            print("GEOMFLAGS", _i, _n, _b, model.geom_contype[_i], model.geom_conaffinity[_i], model.geom_priority[_i], flush=True)
     viewer = None
     recorder = None
     if RECORD:
@@ -72,17 +78,46 @@ def _serve_plants_tracking_cup(model, data, arms, socket_directory, after_step=N
     out = Path(socket_directory) / "cup.json"
     traj = (Path(socket_directory) / "cup_traj.jsonl").open("w", buffering=1)
     gripper_body = model.body("arm_gripper_link").id
+    snap_req = Path(socket_directory) / "snap.req"
+    snap_out = Path(socket_directory) / "wrist.jpg"
+    snap_renderer = None
     steps = 0
 
     def step():
-        nonlocal steps
+        nonlocal steps, snap_renderer
         steps += 1
+        if steps % 20 == 0 and snap_req.exists():
+            import io
+
+            import mujoco
+            from PIL import Image
+
+            if snap_renderer is None:
+                snap_renderer = mujoco.Renderer(model, 480, 640)
+            which = snap_req.read_text().strip() or "wrist"
+            if which == "side":  # close-up of the cup and fingers from the robot's right
+                side = mujoco.MjvCamera()
+                side.azimuth, side.elevation, side.distance = -90, -15, 0.32
+                side.lookat[:] = [0.20, 0.03, 0.06]
+                snap_renderer.update_scene(data, camera=side)
+            else:
+                snap_renderer.update_scene(data, camera="arm_wrist")
+            buf = io.BytesIO()
+            Image.fromarray(snap_renderer.render()).save(buf, format="JPEG", quality=90)
+            tmp = snap_out.with_suffix(".tmp")
+            tmp.write_bytes(buf.getvalue())
+            tmp.replace(snap_out)
+            snap_req.unlink(missing_ok=True)
         if steps % 4 == 0:
             traj.write(json.dumps({
                 "t": round(float(data.time), 3),
                 "cup": [round(float(v), 4) for v in data.xipos[body]],
                 "grip_pos": [round(float(v), 5) for v in data.xpos[gripper_body]],
                 "grip_mat": [round(float(v), 5) for v in data.xmat[gripper_body]],
+                "cup_contacts": [[model.body(model.geom_bodyid[c.geom1]).name, model.body(model.geom_bodyid[c.geom2]).name,
+                                  round(float(c.dist), 4)] for c in data.contact[:data.ncon]
+                                 if body in (model.geom_bodyid[c.geom1], model.geom_bodyid[c.geom2])
+                                 and 0 not in (model.geom_bodyid[c.geom1], model.geom_bodyid[c.geom2])],
             }) + "\n")
         if steps % 40 == 0:
             state = {"cup_xyz": [round(float(v), 4) for v in data.xpos[body]]}
@@ -98,6 +133,13 @@ def _serve_plants_tracking_cup(model, data, arms, socket_directory, after_step=N
                         "type": int(model.geom_type[g]),
                         "collides": bool(model.geom_contype[g] or model.geom_conaffinity[g]),
                     }
+                    if model.geom_type[g] == 7:  # mesh: world-frame vertex extents + lowest 10 verts (fingertip)
+                        import numpy as _np
+                        mid = model.geom_dataid[g]; a = model.mesh_vertadr[mid]; n = model.mesh_vertnum[mid]
+                        v = model.mesh_vert[a:a + n] @ data.geom_xmat[g].reshape(3, 3).T + data.geom_xpos[g]
+                        tip = v[_np.argsort(v[:, 2])[:10]]
+                        state["jaw_geoms"][name].update(min=v.min(0).round(4).tolist(), max=v.max(0).round(4).tolist(),
+                                                        tip=tip.mean(0).round(4).tolist())
             out.write_text(json.dumps(state))
         if recorder is not None and steps % 7 == 0:
             recorder()

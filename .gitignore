@@ -13,3 +13,4 @@ supabase/.temp/
 arms/
 calibration*.json
 !media/*.mp4
+runs/

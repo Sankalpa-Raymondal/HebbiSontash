@@ -62,8 +62,26 @@ Setup: the arm (Hebbian SO-101 with wrist camera) connects to a Raspberry Pi, wh
 
 **Safety routine:** clear about 40 cm around the arm, keep a hand on power, and use `uv run rua stop` to halt. `uv run rua disable` returns to rest and turns torque off.
 
+## 7. Paper cup task: home, detect, rim pinch, place ±5 cm (sim first; teammate on the arm)
+- **Real cup:** a Ya Kun Kaya Toast 8 oz paper cup (`docs/images/cup.jpg`): 8 cm rim, 5.5 cm base, 9 cm tall, dark red. It's wider than the jaw gap (about 4.2 cm), so the grasp is a **rim pinch**: fixed finger inside the cup, moving finger outside, squeezing the paper wall.
+- **Real arm facts** (`rua describe`): the wrist camera is above the gripper and looks toward the fingers, 320×240, with **no optical calibration**. The tool point is the closed-finger contact point. The cloud description says "TPU fingers", but **the user says the real arm has no TPU fingers**.
+- **AI MISTAKE: the AI built the sim cup UPSIDE DOWN.** The tapered wall's tilt had the wrong sign, so the cup came out wider at the base than the rim. The user caught it from the 3D view. Fixed by flipping the sign and **verifying numerically** (rim radius 4.0 cm, base 2.8 cm) before re-showing it. Lesson: check generated geometry with numbers, not just by eye.
+- **Stuck: `eulerseq` isn't a geom attribute** in MuJoCo. Switched to quaternions.
+- **Stuck: `rua select` (cloud) hijacked `scripts/sim.sh`.** The CLI then talked to the cloud. Fixed by pinning `RUA_API_URL=http://127.0.0.1:8792` in the script.
+- **Home pose** (forward-kinematics search on the RUA MuJoCo model): joints `[0, -60, 30, 85, -84]°`. The camera sits about 25 cm up, looking down at the table ahead.
+- **Detection:** a free colour detector (red on white), with OpenAI vision when `OPENAI_API_KEY` is set. **Pixel to table:** a ray cast from the camera pose and 75° FOV at home to rim height. **Accurate to about 4 mm in sim.**
+- **Stuck: top-down can't get above a 9 cm rim** (the ceiling is about 8 cm), so the approach must be tilted. **Stuck: tilted approaches were "unreachable".** The arm only tilts *within the vertical plane through shoulder_pan*, so the approach heading must equal the bearing from the pan axis. Fixed: 70° tilt along the bearing, jaw yaw 90° plus the bearing. It reaches 7–12 cm.
+
 ## Next
 1. ~~Gripper test on the real arm~~ (done). Next: `pick_cup.py --dry-run` on the real arm, then a slow real pick (`--speed 0.25`). The jaw offset needs re-measuring on the real gripper.
 2. Finish the underarm throw in the sim, then try it carefully on hardware.
 3. An OpenAI agent layer (required) and a Supabase run log (sponsor judge).
 4. 15:30 onwards: video, posts, submission.
+
+## 8. Rim pinch that never gripped (fixed)
+- Symptom: gripper "closed" to ~0.01 but the paper cup never moved, run after run (friction 1.2→2.5, pinch depth 2–3 cm made no difference).
+- Debugging: logged live cup contacts → **zero contacts during the close**; dumped finger mesh vertices → fingers did straddle the wall, but at gripper 0.0 the rigid jaws still had a **~13 mm gap**.
+- Cause: the sim's soft-gripper model relies on TPU pads (visual only, no collision) to fill that gap. Profile `closed_position_radians = 0.0` stops the jaw before the rigid parts meet.
+- Fix (sim only): `sim/profiles/sim-soft.toml` closes to `-0.17` rad (URDF limit); wall 5 mm; gripper opens only to 0.4 (user: "you dont need to open the arm so much"); fixed finger placed 1.5 mm inside the wall at pinch height.
+- Result: cup lifted ~5 cm, carried and set down upright **5.3 cm right**. Video: `media/sim_cup_task.mp4`.
+- Real arm has no TPU pads either → expect the same gap; check the real closed position before trusting a rim pinch.

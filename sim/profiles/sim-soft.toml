@@ -4,3 +4,6 @@ name = "so101-mujoco"
 [gripper]
 # Sim only: the default 0.1 cap lets a 30 g cup slip out of the MuJoCo soft jaws.
 force_fraction = 1.0
+# Sim only: the soft-gripper TPU pads are visual-only, so at 0.0 rad the rigid jaws leave a
+# ~13 mm gap and a 5 mm paper wall slips through. Close to the URDF limit instead.
+closed_position_radians = -0.17
