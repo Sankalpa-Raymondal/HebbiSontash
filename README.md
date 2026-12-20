@@ -29,6 +29,36 @@ Gotchas we hit:
 
 Full build log incl. every blocker: [docs/JOURNAL.md](docs/JOURNAL.md)
 
+## Two-arm Jenga (current focus)
+**Who controls what**
+| Layer | What | Where |
+|---|---|---|
+| Decide | **OpenAI `gpt-6.3-astra`** picks which block to poke / take, from a small JSON tower state (text only, turn-capped) | `app/jenga_agent.py` |
+| Move | **Hebbian RUA** executes every motion: `JobMove` (pose + joint goals), `JobGripper`, `preview_poses` reachability, `arm.stop()` | `app/jenga.py` |
+| Safety | collapse watchdog (10 Hz) stops both arms the moment a non-target block moves | `app/jenga.py` |
+| Physics | MuJoCo via RUA's simulator plant; tower with per-block thickness tolerance | `sim/run_jenga.py`, `sim/make_jenga.py` |
+
+How Jenga works and why: blocks differ by a fraction of a mm, so in each level the thickest block carries
+the load and thinner ones are loose; friction ∝ load, so loose blocks slide out and loaded ones drag the
+tower. Strategy: **poke** a block ~4 mm; if it slides and nothing else moves it's LOOSE → push it out
+22 mm (pusher) → pinch and pull (puller). Arms face each other at x = −0.36 / +0.40 m (a horizontal
+finger needs 26–32 cm reach on a 5-DOF SO-101).
+
+```sh
+uv run python sim/make_jenga.py 9 0.45 0.3        # levels, wood friction, thickness ±mm  (prints loose blocks)
+uv run python sim/tower_test.py 6                 # headless: does the tower stand by itself? (seconds)
+SCENE=jenga ./scripts/sim.sh                      # 2-arm sim + 3D window (VIEW=0 headless, RECORD_VIDEO=x.mp4)
+RUA_LOCAL=1 uv run python app/jenga_agent.py      # GPT-6.3-astra decides, RUA moves
+RUA_LOCAL=1 uv run python app/jenga.py --reset    # scripted fallback; --reset/--mu reset tower live
+TOL=0.3 ./scripts/jenga_sweep.sh 0.3 0.45 0.6     # friction sweep, video + log each
+```
+Status: tower, poke and push work; the puller's grip on the stub is the open blocker (0/3 removed).
+Every failure + fix: [docs/JOURNAL.md §9](docs/JOURNAL.md). Videos: `media/jenga_*.mp4`.
+
+## Cup pick (done in sim)
+`app/cup_task.py`: home → wrist-camera detection (colour / OpenAI vision `gpt-6.3-astra`) → rim pinch →
+place 5 cm right (else left). Video: `media/sim_cup_task.mp4`.
+
 ## Our setup
 | Arm (Hebbian SO-101, wrist camera, table clamp) | Raspberry Pi controller |
 |---|---|
@@ -77,6 +107,10 @@ See [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md) and `vendor/rua/docs/getting-st
 Calibrate with the `so101 setup` CLI (torque off, arm supported). Keep a hand on the power cutoff.
 
 ## Layout
+- `app/jenga_agent.py` — Jenga: GPT-6.3-astra decision loop (tools: tower_state / poke / extract / finish)
+- `app/jenga.py` — Jenga motion (all Hebbian RUA jobs), poke test, collapse watchdog
+- `app/cup_task.py`, `app/vision.py` — cup pick with wrist camera + OpenAI vision
+- `sim/` — MuJoCo scenes (cup, paper cup, throw, Jenga), plant wrappers, tower test
 - `app/agent.py` — OpenAI ↔ RUA agent loop (baseline from RUA's `agent_quickstart.py`, MIT)
 - `app/supabase_log.py` — run/event logging (no-op without Supabase env)
 - `supabase/migrations/` — `runs`, `events`, `snapshots` bucket, realtime

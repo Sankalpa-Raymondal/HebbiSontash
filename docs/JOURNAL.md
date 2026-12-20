@@ -144,3 +144,11 @@ its thickest block and the generator prints which blocks should be loose.
 
 Status after the thickness + poke work: tower with realistic tolerance stands (creep ≤0.2 mm/5 s), poke correctly
 separates loose vs tight blocks, push works; extraction (puller grip) is the remaining blocker. 0/3 removed.
+
+### Control architecture (user: "make sure we are using Hebbian RUA … and astra 6.3 for control")
+- **Hebbian RUA = all motion.** Every arm movement in `app/jenga.py` is a RUA job (`JobMove` with
+  `JobPoseGoal`/`JobJointsGoal`, `JobGripper`), reachability via `preview_poses`, emergency stop via `arm.stop()`.
+- **OpenAI `gpt-6.3-astra` = decisions.** `app/jenga_agent.py` runs a Responses-API tool loop: the model gets
+  the rules + JSON state and calls `tower_state`, `poke_block`, `extract_block`, `finish`; each tool runs the
+  RUA code above. Text only, `JENGA_MAX_TURNS`=14 cap, every turn logged to `runs/sim/jenga_agent_log.jsonl`.
+- | 19 | First call to `gpt-6.3-astra` → **HTTP 429 "You have no credits remaining"** | the OpenAI key in `.env` is on an org with no credits | user to add hackathon credits / swap key; scripted `app/jenga.py` still runs |

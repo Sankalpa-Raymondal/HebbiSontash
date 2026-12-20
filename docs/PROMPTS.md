@@ -87,3 +87,8 @@ Every prompt given to Claude Code for this project, verbatim, in order. Append n
 56. > make sure you record all the failures.
 57. > make sure you record everything. maybe we need to change the friction values also. do quick tests withouth showing simulations and ensure the parts do not move.
 51. > how to set up using gpt astra 6.3 here?
+52. > where to find the api key? help me help me. give me step by step.
+53. > i cannot try the real arm yet, just telling ya
+54. > uv run python -c "from openai import OpenAI; from dotenv import load_dotenv; load_dotenv(); print([m.id for m in OpenAI().models.list() if 'astra' in m.id])"
+> ['gpt-6.2-astra', 'gpt-6.2-astra-healthcare', 'gpt-6-astra', 'gpt-6-astra-healthcare', 'gpt-6.3-astra', 'gpt-6.3-astra-healthcare']
+58. > make sure the documentation is done. make sure that we are using Hebbian RUA for this control, and that we are using astra 6.3 chat cpt for control
