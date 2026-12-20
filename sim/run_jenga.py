@@ -32,6 +32,11 @@ _serve_plants = run.serve_plants
 def _serve(model, data, arms, socket_directory, after_step=None):
     import mujoco
 
+    # The arm model brings iterations=10. Enough for a perfect tower, but a tower with realistic
+    # +-0.3 mm thickness variation (levels rest on their thickest block) collapses at spawn.
+    # sim/tower_test.py: 10 -> collapse, 30/50 -> stands (~5 mm settle). See JOURNAL #12.
+    model.opt.iterations = 50
+    model.opt.noslip_iterations = 10  # stops slow contact creep (tower_test: 0.27 -> 0.13 mm / 5 s)
     blocks = {model.body(b).name: b for b in range(model.nbody) if model.body(b).name.startswith("jb_")}
     out = Path(socket_directory) / "blocks.json"
     viewer = recorder = None

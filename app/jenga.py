@@ -139,14 +139,14 @@ async def tool(arm):
 CORR = {}  # per (arm, yaw): learned tool-minus-tip correction, reused for the next move
 
 
-async def place_tip(arm, name, want_tip, tilt, yaw, speed=0.3, why="", tries=3):
+async def place_tip(arm, name, want_tip, tilt, yaw, speed=0.3, why="", tries=3, tol=0.0025):
     """Move so the FIXED fingertip (as measured in sim) lands on want_tip. Closed loop: corrects
     the tip offset and gravity sag from the measured error."""
     key = (name, yaw)
     corr = CORR.get(key, [0.0, 0.0, 0.0])
     for _ in range(tries):
         target = [w + c for w, c in zip(want_tip, corr)]
-        await move(arm, target, orient(heading(name, target, tilt), yaw), speed, why)
+        await move(arm, target, orient(heading(name, target, tilt), yaw), speed, why, tol=tol)
         err = [w - f for w, f in zip(want_tip, tip(f"{name}_fixed"))]
         corr = [c + e for c, e in zip(corr, err)]
         if max(abs(e) for e in err) < 0.0015:
@@ -156,45 +156,80 @@ async def place_tip(arm, name, want_tip, tilt, yaw, speed=0.3, why="", tries=3):
     return target
 
 
-async def remove_block(pusher, puller, lvl, out_y, shots):
-    zc = level_z(lvl)
-    name = f"jb_{lvl}_1"
-    print(f"level {lvl}: middle block {name}")
-    # 1. PUSHER: open wide (moving jaw swings sideways, clear of the tower); only the fixed finger pokes.
+LOOSE_DRAG = float(os.environ.get("LOOSE_DRAG", 0.002))  # poke verdict: others may move at most this
+
+
+def others_moved(start, exempt):
+    """Largest movement of any OTHER block (mm-level), and which one."""
+    now = blocks()["blocks"]
+    k = max((k for k in now if k not in exempt), key=lambda k: math.dist(now[k][:3], start[k][:3]))
+    return math.dist(now[k][:3], start[k][:3]), k
+
+
+async def soft_move(*a, **k):
+    try:
+        await move(*a, **k)
+        return True
+    except SystemExit as e:
+        print("   (move stopped:", str(e)[:90], ")")
+        return False
+
+
+async def poke(pusher, name):
+    """POKE TEST, like a human player: nudge the block ~4 mm. Loose block -> it slides with the finger and
+    nothing else moves. Loaded block -> it resists (finger stalls) or drags the tower -> back off."""
+    start = blocks()["blocks"]
+    bx, yb, zc = start[name][:3]
+    face = bx - L / 2  # the block's own pusher-side end (thickness variation shifts heights, not this)
     await pusher.run_job([JobGripper(gripper_opening=1.0)], purpose="open: moving jaw out of the way")
-    check("before pusher moves")
-    await place_tip(pusher, "pusher", (-FACE - 0.035, 0.0, zc), PUSH_TILT, 0.0, 0.3, "pusher staging (3.5 cm back)", tries=2)
-    check("after pusher staging")
-    pre = await place_tip(pusher, "pusher", (-FACE - 0.012, 0.0, zc), PUSH_TILT, 0.0, 0.15, "pusher lines up")
-    check("after pusher lines up")
+    await place_tip(pusher, "pusher", (face - 0.035, yb, zc), PUSH_TILT, 0.0, 0.3, "pusher staging", tries=1, tol=0.01)
+    pre = await place_tip(pusher, "pusher", (face - 0.012, yb, zc), PUSH_TILT, 0.0, 0.15, "pusher lines up")
     o = orient(heading("pusher", pre, PUSH_TILT), 0.0)
-    for k, dx in enumerate(PUSH_STEPS):
-        await move(pusher, (pre[0] + dx, pre[1], pre[2]), o, 0.06, f"push to {dx*1000:.0f} mm")
+    ok = await soft_move(pusher, (pre[0] + 0.011, pre[1], pre[2]), o, 0.04, "poke 4 mm")
+    time.sleep(0.4)
+    moved = blocks()["blocks"][name][0] - bx
+    drag, who = others_moved(start, {name})
+    loose = ok and moved > 0.002 and drag < LOOSE_DRAG
+    print(f"  POKE {name}: block moved {moved*1000:.1f} mm, rest of tower moved {drag*1000:.1f} mm ({who})"
+          f"{'' if ok else ', finger stalled'} -> {'LOOSE' if loose else 'TIGHT, skip'}")
+    if not loose:
+        await soft_move(pusher, (pre[0] - 0.02, pre[1], pre[2]), o, 0.1, "back off", tol=0.01)
+    return loose, pre, o, start
+
+
+async def extract(pusher, puller, name, pre, o, start, out_y, shots):
+    """Block is loose: finish the push (stub >= 21 mm), then the puller pinches it and draws it out."""
+    bx0, yb, zc = start[name][:3]
+    for dx in (0.017, 0.023, 0.029, 0.033):
+        if blocks()["blocks"][name][0] - bx0 >= 0.021:
+            break
+        await move(pusher, (pre[0] + dx, pre[1], pre[2]), o, 0.05, f"push to {dx*1000:.0f} mm")
         time.sleep(0.3)
-        if os.environ.get("PUSH_ONLY") and k == len(PUSH_STEPS) - 1: snap(shots / "jenga_pushdepth.jpg", az=-90, el=-12, dist=0.45)
-        print(f"   push {dx*1000:.0f} mm: block x {blocks()['blocks'][name][0]*1000:.1f} mm, tip", tip("pusher_fixed"), "| tower", "ok" if not tower_ok([]) else "DISTURBED")
-    time.sleep(0.5)
-    b = blocks()["blocks"][name]
-    snap(shots / f"jenga_L{lvl}_1_pushed.jpg", az=-90, el=-12, dist=0.5)
-    print("  block slid %.1f mm toward the puller" % (b[0] * 1000))
-    if os.environ.get("PUSH_ONLY"):
-        raise SystemExit("PUSH_ONLY")
+    moved = blocks()["blocks"][name][0] - bx0
+    print(f"  pushed out {moved*1000:.1f} mm")
+    snap(shots / f"jenga_{name}_1_pushed.jpg", az=-90, el=-12, dist=0.5)
     await move(pusher, (pre[0] - 0.015, pre[1], pre[2]), o, 0.2, "pusher backs out", tol=0.01)
-    if bad := tower_ok([]):
-        raise SystemExit(f"tower disturbed by the push: {bad[:4]}")
-    # 2. PULLER: jaws close sideways across the stub's 2.5 cm width, tilted 10 deg down.
+    # PULLER: jaws close sideways across the stub's 2.5 cm width, tilted 10 deg down.
     await puller.run_job([JobGripper(gripper_opening=0.7)], purpose="open for the stub")
-    grab_x = FACE + 0.008  # fixed-tip centre; the finger's very end is ~5 mm further, 3 mm off the face
-    side_y = -(W / 2 + 0.0045)  # yaw 180: fixed fingertip just beside the stub's -y face
+    far_end = bx0 + moved + L / 2  # the stub's tip
+    grab_x = far_end - moved + 0.008  # fixed-tip centre ~3 mm off the tower face
+    side_y = yb - (W / 2 + 0.0045)  # yaw 180: fixed fingertip beside the stub's -y face
     await place_tip(puller, "puller", (grab_x + 0.03, side_y, zc), PULL_TILT, PULL_YAW, 0.3, "puller lines up (outside)")
+    snap(shots / f"jenga_{name}_2a_puller_outside_top.jpg", az=180, el=-85, dist=0.25, look=(FACE + 0.03, yb, zc))
+    snap(shots / f"jenga_{name}_2a_puller_outside_side.jpg", az=-90, el=-5, dist=0.25, look=(FACE + 0.03, yb, zc))
     g = await place_tip(puller, "puller", (grab_x, side_y, zc), PULL_TILT, PULL_YAW, 0.1, "puller slides over stub")
+    snap(shots / f"jenga_{name}_2b_puller_in_top.jpg", az=180, el=-85, dist=0.25, look=(FACE + 0.03, yb, zc))
+    snap(shots / f"jenga_{name}_2b_puller_in_side.jpg", az=-90, el=-5, dist=0.25, look=(FACE + 0.03, yb, zc))
+    if os.environ.get("STOP_AFTER_PINCH"):
+        await puller.run_job([JobGripper(gripper_opening=0.0)], purpose="pinch the stub")
+        print("  puller grip opening", round((await puller.state()).gripper_opening, 3))
+        raise SystemExit("STOP_AFTER_PINCH")
     await puller.run_job([JobGripper(gripper_opening=0.0)], purpose="pinch the stub")
-    print("  puller grip opening", round((await puller.state()).gripper_opening, 3))
-    snap(shots / f"jenga_L{lvl}_2_pinched.jpg", az=-90, el=-12, dist=0.5)
-    # 3. Draw it straight out along +x, then lift and drop beside the tower.
-    out = (g[0] + L - b[0] + 0.012, g[1], g[2] + 0.002)
-    await move(puller, out, orient(heading("puller", out, PULL_TILT), PULL_YAW), 0.06, "pull straight out", tol=0.006)
-    snap(shots / f"jenga_L{lvl}_3_out.jpg", az=-90, el=-12, dist=0.5)
+    print("  puller grip opening", round((await puller.state()).gripper_opening, 3), "(0.2 = holding the 2.5 cm block)")
+    snap(shots / f"jenga_{name}_2_pinched.jpg", az=-90, el=-12, dist=0.5)
+    out = (g[0] + L - moved + 0.012, g[1], g[2] + 0.002)
+    await move(puller, out, orient(heading("puller", out, PULL_TILT), PULL_YAW), 0.05, "pull straight out", tol=0.006)
+    snap(shots / f"jenga_{name}_3_out.jpg", az=-90, el=-12, dist=0.5)
     up = (out[0], out[1], out[2] + 0.05)
     await move(puller, up, orient(heading("puller", up, PULL_TILT), PULL_YAW), 0.2, "lift clear", tol=0.01)
     drop = (0.14, out_y, 0.05)
@@ -202,11 +237,6 @@ async def remove_block(pusher, puller, lvl, out_y, shots):
     await puller.run_job([JobGripper(gripper_opening=0.7)], purpose="drop")
     clear = (0.18, out_y, 0.10)
     await move(puller, clear, orient(heading("puller", clear, 45), PULL_YAW), 0.3, "clear", tol=0.015)
-    await asyncio.gather(ready(pusher), ready(puller))
-    time.sleep(0.5)
-    bb = blocks()["blocks"][name]
-    print(f"  {name} now at", bb[:3])
-    return bb
 
 
 class Collapsed(Exception):
@@ -299,20 +329,35 @@ async def main(*, stage: Literal["probe", "aim", "all"] = "all", reset: bool = F
         await asyncio.gather(ready(pusher), ready(puller))
         if reset or mu:
             reset_tower(mu)
-        removed = []
-        for lvl, out_y in ((6, -0.10), (4, -0.13), (2, -0.16)):
+        blocks0 = blocks()["blocks"]
+        removed, tight = [], []
+        # Candidates: even levels (point at both arms), never the top level; middle block first.
+        candidates = [f"jb_{lvl}_{i}" for lvl in (6, 4, 2) for i in (1, 0, 2)]
+        for name in candidates:
+            if len(removed) == 3:
+                break
+            lvl = int(name.split("_")[1])
+            if any(int(r.split("_")[1]) == lvl for r in removed):
+                continue  # one block per level keeps the tower stable
+            print(f"--- {name} (level {lvl}, {'middle' if name.endswith('_1') else 'side'})")
             start = blocks()["blocks"]
             try:
-                await guarded(remove_block(pusher, puller, lvl, out_y, shots), (pusher, puller), start,
-                              set(removed) | {f"jb_{lvl}_1"})
+                loose, pre, o, st = await guarded(poke(pusher, name), (pusher, puller), start, set(removed) | {name})
+                if not loose:
+                    tight.append(name)
+                    await ready(pusher)
+                    continue
+                await guarded(extract(pusher, puller, name, pre, o, st, (-0.10, -0.13, -0.16)[len(removed)], shots),
+                              (pusher, puller), start, set(removed) | {name})
             except Collapsed as e:
                 snap(shots / "jenga_collapsed.jpg", az=-90, el=-12, dist=0.6)
-                raise SystemExit(f"STOPPED EARLY. {e}. Snapshot: runs/sim/jenga_collapsed.jpg")
-            removed.append(f"jb_{lvl}_1")
-            bad = tower_ok(removed)
-            print("  tower:", "STANDING" if not bad else f"DISTURBED {bad[:4]}")
+                raise SystemExit(f"STOPPED EARLY. {e}. removed so far {removed}. Snapshot: runs/sim/jenga_collapsed.jpg")
+            await asyncio.gather(ready(pusher), ready(puller))
+            removed.append(name)
+            print(f"  REMOVED {name}  ({len(removed)}/3)")
         snap(shots / "jenga_9_end.jpg", az=-90, el=-12, dist=0.75)
-        print("removed:", removed, "top block at", blocks()["blocks"]["jb_8_1"][:3])
+        print("removed:", removed, "| poked and skipped as tight:", tight,
+              "| tower:", "STANDING" if not collapse_reason(blocks0, set(removed)) else "moved")
 
 
 if __name__ == "__main__":

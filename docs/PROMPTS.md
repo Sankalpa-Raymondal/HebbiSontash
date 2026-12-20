@@ -81,3 +81,9 @@ Every prompt given to Claude Code for this project, verbatim, in order. Append n
 50. > make an early termination rule where if the jenga blocks collapse we stop
 51. > and look for ways to accelerate development.
 52. > the thing fell, so terminate it. the alignment of jenga is a criss cross setting did you do it? i see all of them in the same line. make a docuentation of the error.
+53. > first show me the orientation of jenga in mujoco
+54. > ok looks good. now how does a jenga work? why is it that some blocks are easy to remove in jenga but others are not?
+55. > did we account the variation in thickness? if not please do so. do a test with 0.3 and then 0.5. try doing the poking thing please.
+56. > make sure you record all the failures.
+57. > make sure you record everything. maybe we need to change the friction values also. do quick tests withouth showing simulations and ensure the parts do not move.
+51. > how to set up using gpt astra 6.3 here?

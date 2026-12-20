@@ -129,3 +129,18 @@ stops BOTH arms the moment any other block moves >15 mm or ±6 mm vertically, th
 `--mu` changes friction live → one try ≈1 min instead of ≈2.5 min.
 User also asked whether the levels were criss-crossed: they were (verified from block positions),
 but same-coloured blocks made it look like one brick → even levels now dark wood, odd levels pale.
+| 12 | With thickness variation (±0.3 mm), **tower collapsed at spawn** before any arm moved | NOT real physics: MuJoCo solver iterations = 10 (inherited from the arm model) can't settle 27 blocks resting unevenly. Proven with `sim/tower_test.py` (tower only, seconds per test): ±0 / ±0.1 mm stand, ±0.3 falls; dt 0.002, 0.001, noslip, or iterations 30/50 all stand | `model.opt.iterations = 50` in `sim/run_jenga.py`; ±0.3 and ±0.5 mm towers settle ≤6 mm and stand |
+| 13 | First poke run then drove the pusher into the fallen pile ("staging 46 mm short") | consequence of #12; the start check only ran per block | the watchdog now compares against the settled tower at the start of every block |
+
+Thickness variation added (user: "did we account the variation in thickness?" — we had NOT; every
+sim block was identical, so every middle block carried exactly the same load and none were loose).
+`sim/make_jenga.py LEVELS MU TOL_MM SEED` now draws each block's thickness ±TOL; each level rests on
+its thickest block and the generator prints which blocks should be loose.
+| 14 | Quick headless tests (`sim/tower_test.py`, user: "ensure the parts do not move") showed every tower "moves" 3.7–6 mm | almost all of it is vertical SINK of 9 soft contact layers (MuJoCo default solref 0.02), not sliding. Sideways creep after settling: 0.25–0.5 mm / 5 s | `noslip_iterations = 10` → creep 0.13–0.2 mm; stiffer solref reduces sink but INCREASES creep with uneven blocks (3.7 mm), so default kept |
+| 15 | Friction sweep 0.3 / 0.45 / 0.6 × thickness ±0 / 0.3 / 0.5 mm: standing is the same at all frictions | tilt from uneven blocks < 1° ≪ friction angle (atan 0.3 = 17°) | keep μ = 0.45; friction matters for PUSHING, not for standing |
+| 16 | First poke run (±0.3 mm): all 3 level-6 blocks judged TIGHT; middle block (predicted loose) dragged the tower 1.6 mm vs 1.5 mm limit; side blocks stalled the finger | threshold too strict for a tower that settles ~0.2 mm; side pokes are genuinely loaded | report WHICH block moved; limit 2 mm (env LOOSE_DRAG) |
+| 17 | Level-4 staging stopped 3.7 mm short → run aborted | staging pose doesn't need precision | staging tolerance 10 mm |
+| 18 | Poke runs ±0.3 and ±0.5 mm (`media/jenga_mu0.45_tol0.3.mp4`, `..._tol0.5.mp4`, logs `runs/sim/jenga_mu0.45_tol*.log`): **poke works** — middle block jb_6_1 judged LOOSE (slid 4.4 mm, rest of tower 0.7–0.8 mm), pushed to a 22 mm stub with the tower intact. **Then the puller misses**: grip closes to 0.02–0.04 (empty); the following pull/approach knocks levels 7–8 / drags jb_6_0 → watchdog STOPPED EARLY (±0.3) / stop superseded the job (±0.5) | close-ups (`runs/sim/jenga_jb_6_1_2b_puller_in_{top,side}.jpg`): the soft-gripper fingers are long and CURVED; with the fixed tip at the tower face the stub sits in the hollow between the curved jaws, so closing sweeps past it. Our "tip" point (mean of last 1 cm of the fixed finger) doesn't describe where the jaws actually pinch | OPEN. Options: grip further out on the stub (stub ≥ 30 mm), measure the real pinch point (where the jaws meet when closed) instead of the fixed tip, or pinch vertically (needs a reachable yaw 90 pose) |
+
+Status after the thickness + poke work: tower with realistic tolerance stands (creep ≤0.2 mm/5 s), poke correctly
+separates loose vs tight blocks, push works; extraction (puller grip) is the remaining blocker. 0/3 removed.
