@@ -35,8 +35,17 @@ app = App(help="Pick a cup and place it somewhere else.", version_flags=())
 
 # Yaw 90 deg: jaws close across the reach direction. Probed in sim: yaws aligned with the
 # reach hit the wrist-roll limit; top-down tool height tops out near 7 cm at ~22 cm reach.
-TOP_DOWN = GraspOrientation(approach=NamedApproach.down, jaw_yaw_radians=math.pi / 2)
+JAW_YAW = math.pi / 2
+TOP_DOWN = GraspOrientation(approach=NamedApproach.down, jaw_yaw_radians=JAW_YAW)
 OPEN, CLOSED = 1.0, 0.0
+# GRAB FROM OUTSIDE. The SO-101 has a FIXED jaw and a MOVING jaw. The fixed jaw sits ~1.9 cm
+# from the tool point; opening swings only the moving jaw out (~6.2 cm the other way). So the
+# open gap's centre is ~2.1 cm off the tool point. Centring the tool on the cup drives the
+# fixed jaw straight into the cup wall. Instead, shift the tool along the jaw closing axis so
+# the cup sits in the middle of the open gap: both jaws come down OUTSIDE the wall, then close.
+# Closing axis in world = (cos yaw, sin yaw) for jaw yaw measured from world X; fixed jaw on +.
+# Measured in MuJoCo (sim/run_cup.py logs jaw geoms); re-measure on the real arm.
+JAW_AXIS = (math.cos(JAW_YAW), math.sin(JAW_YAW))
 
 
 @app.default
@@ -44,19 +53,25 @@ async def main(
     *,
     pick: Annotated[tuple[float, float], Parameter(help="Cup x y (m).")] = (0.20, 0.10),
     place: Annotated[tuple[float, float], Parameter(help="Target x y (m).")] = (0.20, -0.10),
-    grasp_z: Annotated[float, Parameter(help="Tool height when grasping (m).")] = 0.03,
-    hover_z: Annotated[float, Parameter(help="Travel height (m).")] = 0.07,
+    grasp_z: Annotated[float, Parameter(help="Jaw-tip height when grasping (m).")] = 0.03,
+    hover_z: Annotated[float, Parameter(help="Travel height; jaw tips must clear the rim (m).")] = 0.075,
+    jaw_offset: Annotated[
+        float, Parameter(help="Shift along the jaw axis so the cup is centred in the open gap (m).")
+    ] = 0.021,
     speed: Annotated[float, Parameter(help="Max joint speed (rad/s).")] = 0.4,
     arm_name: Annotated[str | None, Parameter(name="--arm")] = None,
     record: Annotated[bool, Parameter(help="Record the RUA session.")] = True,
     dry_run: Annotated[bool, Parameter(help="Preview all poses, never move.")] = False,
 ) -> int | None:
     load_environment()
+    # Tool positions that put the cup (and later the target) in the middle of the jaw gap.
+    px, py = pick[0] + JAW_AXIS[0] * jaw_offset, pick[1] + JAW_AXIS[1] * jaw_offset
+    tx, ty = place[0] + JAW_AXIS[0] * jaw_offset, place[1] + JAW_AXIS[1] * jaw_offset
     waypoints = {
-        "above cup": [pick[0], pick[1], hover_z],
-        "grasp": [pick[0], pick[1], grasp_z],
-        "above target": [place[0], place[1], hover_z],
-        "release": [place[0], place[1], grasp_z + 0.005],
+        "above cup": [px, py, hover_z],  # jaws open, straddling the cup from above
+        "grasp": [px, py, grasp_z],  # straight down, jaws outside the wall on both sides
+        "above target": [tx, ty, hover_z],
+        "release": [tx, ty, grasp_z + 0.005],
     }
     async with RuaClient() as server, server.session(record=record):
         arm = server.arm(await server.resolve_arm_name(arm_name))

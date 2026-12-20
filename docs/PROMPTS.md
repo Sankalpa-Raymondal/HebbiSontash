@@ -26,3 +26,8 @@ Every prompt given to Claude Code for this project, verbatim, in order. Append n
     > also record a video of the simulation working and save it .
 18. > also, we are using rua cloud right? 
     > and show me website you are using as guide for this.
+19. > ok there is a rpi here, how do i connect to it to control my robot arm?
+20. > okay until i get the server work on the simulation. 
+    > 1. you need to make a better model of the cup. 
+    > 2. focus on this. the arm actually should go around the stupid cup. you are going through it. to grab it, you need to mention that you have to grab it from outside. 
+    > go go gog og

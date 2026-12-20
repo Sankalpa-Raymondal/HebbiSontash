@@ -32,7 +32,9 @@ Gotchas we hit:
 |---|---|
 | ![arm](docs/images/setup-9187.jpg) | ![pi](docs/images/setup-9188.jpg) |
 
-Sim run (sped up): [media/sim_pick_cup.mp4](media/sim_pick_cup.mp4) — motion sequence works; the cup currently tips out of the jaws in sim.
+Sim run: [media/sim_pick_cup.mp4](media/sim_pick_cup.mp4) (fast) · [half speed](media/sim_pick_cup_halfspeed.mp4) — hollow cup picked **from outside** and placed on the coaster (lands within ~7 mm).
+
+**Grab from outside:** the SO-101 has a fixed jaw (~1.9 cm off the tool point) and a moving jaw. The open gap is centred ~2.1 cm off the tool point, so `pick_cup.py` shifts the tool along the jaw axis (`--jaw-offset 0.021`) so both jaws straddle the cup wall. Re-measure this on the real arm.
 
 ## Real arm via RUA Cloud (organizer-hosted on the Pi)
 No local server or calibration needed. See `vendor/rua/docs/cloud-quickstart.md`.

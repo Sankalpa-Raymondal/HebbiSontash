@@ -68,7 +68,20 @@ def _serve_plants_tracking_cup(model, data, arms, socket_directory, after_step=N
         nonlocal steps
         steps += 1
         if steps % 40 == 0:
-            out.write_text(json.dumps({"cup_xyz": [round(float(v), 4) for v in data.xpos[body]]}))
+            state = {"cup_xyz": [round(float(v), 4) for v in data.xpos[body]]}
+            # Jaw geometry in world frame, so scripts can center the jaw gap on the cup.
+            for g in range(model.ngeom):
+                b = model.body(model.geom_bodyid[g]).name
+                if "jaw" in b or "gripper" in b:
+                    name = model.geom(g).name or f"{b}#{g}"
+                    state.setdefault("jaw_geoms", {})[name] = {
+                        "body": b,
+                        "xyz": [round(float(v), 4) for v in data.geom_xpos[g]],
+                        "size": [round(float(v), 4) for v in model.geom_size[g]],
+                        "type": int(model.geom_type[g]),
+                        "collides": bool(model.geom_contype[g] or model.geom_conaffinity[g]),
+                    }
+            out.write_text(json.dumps(state))
         if recorder is not None and steps % 7 == 0:
             recorder()
         if viewer is not None and steps % 7 == 0:  # ~30 fps at 5 ms physics steps
