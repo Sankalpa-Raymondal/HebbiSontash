@@ -48,7 +48,8 @@ Judges include OpenAI, **Supabase (Qiao Han)**, Hebbian, Microsoft AI, Praxis, N
 $100 OpenAI API, $100 Codex, $25 Supabase.
 
 ## Tech facts (RUA)
-- `hebbian-rua==0.3.0` (PyPI, 2026-12-19). Python ≥3.12, macOS 14+ Apple Silicon OK.
+- `hebbian-rua==0.3.0` (PyPI, 2026-12-19). macOS 14+ Apple Silicon OK.
+- ⚠ **Use Python 3.14.** Metadata says ≥3.12 but import crashes on 3.12 (`NativeInteractiveJob` class-body annotation needs PEP 649 lazy annotations). Repo pins 3.14.
 - Wheel has SDK + OpenAI adapter + CLI, **not the server**. Server is Rust, built from repo.
 - MuJoCo sim of SO-101 runs from the repo checkout — use it before hardware is handed out.
 - SDK talks to server at `http://127.0.0.1:8792`. Viewer at `:8793/viewer/`.

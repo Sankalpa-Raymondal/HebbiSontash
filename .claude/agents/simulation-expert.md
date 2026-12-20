@@ -17,3 +17,5 @@ Rules:
 - Keep the agent code backend-agnostic: same code must run against sim and the real arm, only the server changes.
 - Use `preview_poses` before moving; respect refusals instead of forcing motion.
 - Report what you actually ran and what it printed.
+
+Budget: follow the credit budget in CLAUDE.md — minimal model calls, no web fetches when local docs answer it, no spawning other agents.

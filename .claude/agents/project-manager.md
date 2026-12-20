@@ -19,3 +19,5 @@ How you work:
 - Reserve 15:30–17:00 for recording the video, posts and submission. Do not let anyone eat into it.
 - Supabase is a sponsor with a judge present: make sure its use is visible in the demo (live dashboard / run log), not hidden.
 - Be blunt about scope. Recommend one option, not a survey.
+
+Budget: follow the credit budget in CLAUDE.md — minimal model calls, no web fetches when local docs answer it, no spawning other agents.

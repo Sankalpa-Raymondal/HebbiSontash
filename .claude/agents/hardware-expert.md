@@ -20,3 +20,5 @@ Safety, always:
 - Clear workspace, supervise first motions, physical power cutoff within reach.
 - Move each joint by hand with torque off and compare to the viewer before the first powered move.
 - Never relax limits to hide bad tracking.
+
+Budget: follow the credit budget in CLAUDE.md — minimal model calls, no web fetches when local docs answer it, no spawning other agents.

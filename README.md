@@ -8,7 +8,7 @@ An OpenAI agent driving an **SO-101** arm through Hebbian's **RUA SDK**, with ru
 ## Quick start (teammates)
 ```sh
 git clone <this repo> && cd HebbiSontash
-./scripts/setup.sh          # brew deps, Rust, uv, Python 3.12, RUA repo + sim assets
+./scripts/setup.sh          # brew deps, Rust, uv, Python 3.14, RUA repo + sim assets
 # put OPENAI_API_KEY (and Supabase keys) in .env
 ```
 
