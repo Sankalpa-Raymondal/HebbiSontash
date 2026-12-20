@@ -19,6 +19,8 @@ class CupSettings(MujocoSettings):
 
 
 run.MujocoSettings = CupSettings
+sys.path.insert(0, str(HERE))
+import stock_jaws  # noqa: E402,F401  stock rigid jaws only (no soft gripper)
 
 # --view opens MuJoCo's 3D window (macOS: must run under mjpython).
 VIEW = "--view" in sys.argv

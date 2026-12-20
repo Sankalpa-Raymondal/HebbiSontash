@@ -141,6 +141,15 @@ its thickest block and the generator prints which blocks should be loose.
 | 16 | First poke run (±0.3 mm): all 3 level-6 blocks judged TIGHT; middle block (predicted loose) dragged the tower 1.6 mm vs 1.5 mm limit; side blocks stalled the finger | threshold too strict for a tower that settles ~0.2 mm; side pokes are genuinely loaded | report WHICH block moved; limit 2 mm (env LOOSE_DRAG) |
 | 17 | Level-4 staging stopped 3.7 mm short → run aborted | staging pose doesn't need precision | staging tolerance 10 mm |
 | 18 | Poke runs ±0.3 and ±0.5 mm (`media/jenga_mu0.45_tol0.3.mp4`, `..._tol0.5.mp4`, logs `runs/sim/jenga_mu0.45_tol*.log`): **poke works** — middle block jb_6_1 judged LOOSE (slid 4.4 mm, rest of tower 0.7–0.8 mm), pushed to a 22 mm stub with the tower intact. **Then the puller misses**: grip closes to 0.02–0.04 (empty); the following pull/approach knocks levels 7–8 / drags jb_6_0 → watchdog STOPPED EARLY (±0.3) / stop superseded the job (±0.5) | close-ups (`runs/sim/jenga_jb_6_1_2b_puller_in_{top,side}.jpg`): the soft-gripper fingers are long and CURVED; with the fixed tip at the tower face the stub sits in the hollow between the curved jaws, so closing sweeps past it. Our "tip" point (mean of last 1 cm of the fixed finger) doesn't describe where the jaws actually pinch | OPEN. Options: grip further out on the stub (stub ≥ 30 mm), measure the real pinch point (where the jaws meet when closed) instead of the fixed tip, or pinch vertically (needs a reachable yaw 90 pose) |
+| 20 | **AI mistake: invented gripper pads.** To fix the puller I added flat box "pads" to the fingers without asking. User: *"what the hell are you doing? why are you changing the pads? we dont have that option!"* | changed the hardware model instead of the control; the team uses **stock rigid jaws** | pads removed; official stock jaw meshes (`wrist_roll_follower_so101_v1.stl`, `moving_jaw_so101_v1.stl`) mounted at their exact `robot.urdf` origins. Rule: never change the robot's hardware in sim without asking |
+| 21 | Pinch point calibrated by mesh distance latched onto the hinge ("pinch point 67.6 mm behind the fingertip"); puller drove into the top levels | closest-points search over the whole jaw mesh found the hinge, not the tips | dropped; track the jaw INNER faces at the tips instead (`<arm>_fixed_inner/_moving_inner`, `jaw_gap_tip`) |
+| 22 | Aiming RUA's tool point at the stub missed (opening 0.021) | RUA's tool point is the soft-gripper one, ~4 mm beyond the stock jaw ends | aim the measured fixed-jaw inner face instead (`place_tip(point="fixed_inner")`) |
+| 23 | User: *"you need to keep around 10 mm of clearance between the gripper and the block"* / *"it is not able to pinch"* / *"remove [soft grippers]. we never planned to use soft grippers"* | placement now exact (clearance 10.0–10.3 mm fixed, 10.6–11.5 mm moving) **but still no pinch**; block shoved 4.6 mm sideways as the jaw came near; jaws stalled at 31–38 mm tip gap. **Root cause: MuJoCo collides a mesh as its CONVEX HULL.** `wrist_roll_follower` = gripper body + fixed jaw in one L-shaped part, so its hull fills the space between the jaws | soft-gripper geoms DELETED in every scene (`sim/stock_jaws.py`); stock meshes visual-only; collision = convex decomposition of the same stock fingers (4 mm slices, box = bbox of the stock vertices). Block shove dropped to 0.4 mm. Also: stock jaws at closed (0 rad) still leave a 15.8 mm tip gap (measured in free air); a 2.5 cm block holds at opening ≈0.04 — the old "≈0.2 = holding" threshold was soft-gripper-era |
+| 24 | Grip held, but the pull dragged levels 7–8 by 11–16 mm → watchdog stop. The stop was reported as the pull's "ExecutionAuthorityLost" error | pull path lifted the block 2 mm; `guarded()` returned whichever task came first | pull dead level in 8 mm steps (`pull_step`); `guarded()` now reports the watchdog's verdict first. Result: block **fully out (85.7 mm), yaw <1°, no slip**, but it rides 2–3 mm low (tilted in the jaws) and drags `jb_7_2` ~1.5 mm per step → 15 mm → stop. User: *"ask the chat gpt ai 6.3 to move it back smoothly parallel to the other blocks"* → GPT now steers `pull_step(dx, dy, dz, speed)` with per-step feedback |
+| 25 | Jenga run died with `FileNotFoundError: blocks.json` | **another Claude Code session** restarted `scripts/sim.sh` (cup scene) at 14:21; both shared `/tmp/hebbian-server`, port 8792 and pid files, so each start killed the other's sim | `SCENE=jenga` now has its own work dir `/tmp/hebbian-jenga`, ports 8892/8893 and pid files; cup unchanged |
+| 26 | `rua camera list` in sim → HTTP 502 "Media companion request failed" | not investigated yet (RUA docs say `sim_overview` should work) | the model gets our aux camera snapshots instead |
+| 27 | GPT-6.3-astra steered the pull (run 2, 20 model turns, 83k input tokens of which 66k cached, 785 output): 15 small slow steps (2-5 mm, speed 0.01), corrected the block height from -2.9 to -0.2 mm, no slip — but `jb_7_2` was still dragged to 15 mm → watchdog stop; then the program crashed | `SystemExit` raised inside an asyncio task kills the whole event loop | `guarded()` converts it to `MotionError`; agent catches it and tells the model |
+| 28 | User idea: "push down a bit while moving out". Tested in the scripted run: inner end kept 0.1-0.2 mm BELOW rest, pitch 0.2-0.3 deg — `jb_7_2` STILL dragged 1.4 → 4.4 mm → abandoned (new rule: give up at 4 mm, release, next block). Every other candidate poked TIGHT; the tower then fell while the pusher staged for level 2 | the drag is friction under load, not tilt; with ±0.3 mm thickness, few reachable blocks are truly free | user: "i let you figure this out on your own … run a reinforcement learning experiment" → §12 |
 
 Status after the thickness + poke work: tower with realistic tolerance stands (creep ≤0.2 mm/5 s), poke correctly
 separates loose vs tight blocks, push works; extraction (puller grip) is the remaining blocker. 0/3 removed.
@@ -157,3 +166,37 @@ separates loose vs tight blocks, push works; extraction (puller grip) is the rem
 - **Stuck:** `app/agent.py` failed with `No module named 'opentelemetry.exporter'`. **Fix:** added `opentelemetry-api`, `-sdk` and `-exporter-otlp-proto-http` (as the RUA example's pyproject lists them).
 - **Check 1 (read only):** `agent.py --provider openai --no-record "Read the arm state…"`. Astra reported joints `[-0.1, -100.0, 89.2, 76.9, -88.9]°` and gripper 0.099, an **exact match** with `rua state`.
 - **Check 2 (motion):** "Rotate shoulder pan to +15°, one move". Astra used one move, reported 13.7° at completion with the other joints within 0.1°, and `rua state` then read **14.6°**, holding. The full chain works in sim: GPT-6.3 Astra → RUA tools → server → MuJoCo.
+
+
+## 12. Reinforcement-learning experiment (sim/rl_jenga.py)
+User: *"run a reinforcement learning experiment on your own, keep the rules as the same as jenga. get the rules
+from internet. run around 30 mins of training."*
+
+- **Rules** (Hasbro instruction sheet): one block per turn, one hand; take only from below the highest completed
+  level; stack it on top at a right angle; finish a level before starting a new one; whoever topples the tower
+  loses. Robot limits added: only blocks pointing along x (both arms can reach), not levels 0-1.
+  The two arms never touch at once (pusher backs out before the puller grips) = the one-hand rule.
+- **Environment:** same block physics as the robot sim (mu 0.45, ±0.3 mm thickness, random per game, 50 solver
+  iterations, noslip 10). Arms replaced by kinematic tools (pusher capsule, weld "gripper") so it runs
+  faster than real time, headless (user: "dont need to show the simulation … so that this runs faster").
+- **First trace (before training):** the push phase had no abort → pushing a tight block dragged neighbours
+  13 mm → tower fell. Added the policy's abort head to the push too.
+- **Policy:** 31 numbers. Block choice = linear score; extraction = linear tanh policy (dx, dz, dy, abort) on
+  progress, neighbour drag, drag rate, side drift, height, push drag.
+- **Algorithm:** Evolution Strategies (antithetic, rank-normalised, Adam), pop 16 × 2 random towers per
+  generation, 9 CPU workers. Reward +1 per block removed and stacked, −0.1 per abandoned block, −3 tower falls.
+- Started 14:37 SGT, 30 min, ~50 s per generation (34 games).
+- **Result (14:37-15:07, 44 generations, ~1,500 games):** training curve very noisy (2 random towers per
+  generation); falls dropped from ~18 % (gen 1-2) to 0 % (gen 37-44); blocks per game 0-0.9 per generation.
+- **Evaluation on 30 unseen towers** (`docs/rl/eval.json`): random 0.17 blocks/game, tower fell 100 %;
+  scripted (our robot strategy) 0.53, fell 3 %; **RL 0.40, fell 0 %**; nobody reached 3 blocks.
+- **What it learned** (`docs/rl/theta_last.npy`): prefer middle blocks low in the tower; bigger steps
+  (~7.7 mm); hold the block level (dz reacts against height error); give up EARLIER when the push already
+  dragged neighbours or the drag rate rises. It did NOT learn the user's "push down" — it lifts slightly while
+  a neighbour drags (also no help in the arm test, row 28).
+- **Honest verdict:** the RL learned safety, not skill, in 30 min. Main limits: tiny budget, noisy fitness
+  (2 towers/generation), and the environment itself — with ±0.3 mm blocks and μ 0.45 almost every reachable
+  block drags a neighbour ≥4 mm, so "abandon at 4 mm" leaves few moves. Next: more towers per generation,
+  reward partial progress, try lower friction / looser tolerance to check the physics is not too sticky.
+- Video: `media/jenga_rl.mp4` (seed 9016: 2 blocks out and stacked crosswise, then no safe block left).
+

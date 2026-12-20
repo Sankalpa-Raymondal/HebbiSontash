@@ -11,7 +11,7 @@ for MU in "$@"; do
   until grep -q "Sim ready" "runs/sim/sim_mu$MU.log" 2>/dev/null; do sleep 2; done
   for try in 1 2 3 4 5 6; do  # controller may still be connecting right after "Sim ready"
     sleep 5
-    RUA_LOCAL=1 RUA_API_URL=http://127.0.0.1:8792 uv run python app/jenga.py > "runs/sim/jenga_mu${MU}_tol${TOL:-0.3}.log" 2>&1
+    RUA_LOCAL=1 RUA_API_URL=http://127.0.0.1:8892 uv run python app/jenga.py > "runs/sim/jenga_mu${MU}_tol${TOL:-0.3}.log" 2>&1
     grep -q "assigned controller to connect" "runs/sim/jenga_mu${MU}_tol${TOL:-0.3}.log" || break
   done
   sleep 2

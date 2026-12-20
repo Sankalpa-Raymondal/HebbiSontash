@@ -1,0 +1,30 @@
+{
+ "random": {
+  "mean_reward": -2.833,
+  "blocks_per_game": 0.17,
+  "tower_fell": "100%",
+  "aborts_per_game": 0.0,
+  "three_or_more": "0%"
+ },
+ "scripted (our robot strategy)": {
+  "mean_reward": -0.453,
+  "blocks_per_game": 0.53,
+  "tower_fell": "3%",
+  "aborts_per_game": 8.87,
+  "three_or_more": "0%"
+ },
+ "RL (last generation)": {
+  "mean_reward": -0.55,
+  "blocks_per_game": 0.4,
+  "tower_fell": "0%",
+  "aborts_per_game": 9.5,
+  "three_or_more": "0%"
+ },
+ "RL (best generation)": {
+  "mean_reward": -0.6,
+  "blocks_per_game": 0.37,
+  "tower_fell": "0%",
+  "aborts_per_game": 9.67,
+  "three_or_more": "0%"
+ }
+}

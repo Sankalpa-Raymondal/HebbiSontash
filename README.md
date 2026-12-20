@@ -18,8 +18,9 @@ git clone <this repo> && cd HebbiSontash
 uv run python app/pick_cup.py --no-record --dry-run  # preview all poses, no motion
 uv run python app/pick_cup.py --no-record            # pick the cup, place on the green coaster
 ```
-Cup position is written to `/tmp/hebbian-server/cup.json`. Sim uses the soft-gripper model
-(the MuJoCo fixture only ships that one); our real arm is stock — Cartesian code is the same.
+Cup position is written to `/tmp/hebbian-server/cup.json`. The sim uses the **stock rigid jaws** like our
+real arm (`sim/stock_jaws.py` deletes RUA's soft-gripper fingers; collision = slices of the stock jaw meshes,
+because MuJoCo collides a mesh as its convex hull).
 
 Gotchas we hit:
 - Python **3.14** required (SDK crashes on 3.12).
@@ -33,7 +34,7 @@ Full build log incl. every blocker: [docs/JOURNAL.md](docs/JOURNAL.md)
 **Who controls what**
 | Layer | What | Where |
 |---|---|---|
-| Decide | **OpenAI `gpt-6.3-astra`** picks which block to poke / take, from a small JSON tower state (text only, turn-capped) | `app/jenga_agent.py` |
+| Decide | **OpenAI `gpt-6.3-astra`** picks which block to poke / take and steers the pull step by step (`pull_step` feedback: block yaw/height, neighbour drag, slip); also gets RUA's own robot tools + aux-camera images. Set up as RUA's docs do (Responses API, stored + compaction, prompt cache key) | `app/jenga_agent.py` |
 | Move | **Hebbian RUA** executes every motion: `JobMove` (pose + joint goals), `JobGripper`, `preview_poses` reachability, `arm.stop()` | `app/jenga.py` |
 | Safety | collapse watchdog (10 Hz) stops both arms the moment a non-target block moves | `app/jenga.py` |
 | Physics | MuJoCo via RUA's simulator plant; tower with per-block thickness tolerance | `sim/run_jenga.py`, `sim/make_jenga.py` |
@@ -48,11 +49,33 @@ finger needs 26–32 cm reach on a 5-DOF SO-101).
 uv run python sim/make_jenga.py 9 0.45 0.3        # levels, wood friction, thickness ±mm  (prints loose blocks)
 uv run python sim/tower_test.py 6                 # headless: does the tower stand by itself? (seconds)
 SCENE=jenga ./scripts/sim.sh                      # 2-arm sim + 3D window (VIEW=0 headless, RECORD_VIDEO=x.mp4)
-RUA_LOCAL=1 uv run python app/jenga_agent.py      # GPT-6.3-astra decides, RUA moves
-RUA_LOCAL=1 uv run python app/jenga.py --reset    # scripted fallback; --reset/--mu reset tower live
+RUA_LOCAL=1 RUA_API_URL=http://127.0.0.1:8892 uv run python app/jenga_agent.py   # GPT-6.3-astra decides, RUA moves
+RUA_LOCAL=1 RUA_API_URL=http://127.0.0.1:8892 uv run python app/jenga.py --reset # scripted; --stage jaws = jaw calibration
 TOL=0.3 ./scripts/jenga_sweep.sh 0.3 0.45 0.6     # friction sweep, video + log each
 ```
-Status: tower, poke and push work; the puller's grip on the stub is the open blocker (0/3 removed).
+The Jenga sim runs on its own port **8892** (viewer 8893) and folder `/tmp/hebbian-jenga`, so it can run beside the cup sim.
+
+Status: tower, poke, push, **10 mm-clearance grip with stock jaws and a level pull all work** (block fully
+out, yaw < 1°, no slip). Open problem: with ±0.3 mm blocks the pulled block drags the one resting on it
+(friction under load), so the watchdog stops at 4–15 mm → 0/3 removed with the arms so far.
+
+### Reinforcement learning (`sim/rl_jenga.py`)
+Official Jenga rules (one block per turn, only below the highest complete level, stack on top crosswise,
+finish a level first, a fall loses) + robot limits. Same tower physics, arms replaced by kinematic tools,
+new random tower every game. Evolution Strategies, 30 min on 9 CPU cores (44 generations, ~1,500 games).
+Results on 30 unseen towers ([docs/rl/eval.json](docs/rl/eval.json)):
+
+| Policy | blocks / game | tower fell | abandoned / game |
+|---|---|---|---|
+| random | 0.17 | 100 % | 0 |
+| scripted (our robot strategy) | 0.53 | 3 % | 8.9 |
+| **RL, 30 min** | 0.40 | **0 %** | 9.5 |
+
+It learned to never knock the tower over, but not yet to take more blocks than our script. Video:
+`media/jenga_rl.mp4` (2 blocks out and stacked on top of an unseen tower).
+```sh
+uv run --project vendor/rua/examples/mujoco_sim python sim/rl_jenga.py train --minutes 30   # then: eval | video <seed>
+```
 Every failure + fix: [docs/JOURNAL.md §9](docs/JOURNAL.md). Videos: `media/jenga_*.mp4`.
 
 ## Cup pick (done in sim)

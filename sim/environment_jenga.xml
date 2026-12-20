@@ -5,6 +5,7 @@
     <light pos="0 0 1.2" dir="0 0 -1" diffuse="0.8 0.8 0.8"/>
     <geom name="floor" size="0 0 0.05" type="plane" rgba="0.92 0.92 0.92 1" friction="0.6 0.01 0.001"/>
     <geom name="discard_zone" type="box" pos="0.0 0.16 0.0005" size="0.06 0.04 0.0005" rgba="0.3 0.7 0.3 0.5" contype="0" conaffinity="0"/>
+    <camera name="aux" pos="0.16 -0.26 0.3" xyaxes="0.9210 0.3896 0.0000 -0.2395 0.5661 0.7888" fovy="60"/>
     <body name="jb_0_0" pos="0.0000 -0.0255 0.00750">
       <freejoint/>
       <geom type="box" size="0.0375 0.0125 0.007447" mass="0.013" rgba="0.62 0.42 0.24 1" friction="0.45 0.005 0.0001" condim="3" priority="1"/>

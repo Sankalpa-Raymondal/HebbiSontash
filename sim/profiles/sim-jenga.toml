@@ -17,4 +17,5 @@ yaw_radians = 3.141592653589793
 [gripper]
 force_fraction = 1.0
 # Sim only: TPU pads are visual-only; close the rigid jaws to the URDF limit (see JOURNAL #8).
-closed_position_radians = -0.17
+# Stock rigid jaws (sim/run_jenga.py, real arms): closed = 0.0 rad like the RUA so101 default.
+closed_position_radians = 0.0

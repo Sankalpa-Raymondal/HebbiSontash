@@ -31,6 +31,21 @@ CX, CY = 0.0, 0.0              # tower centre, midway between the two arm bases 
 DARK = ['0.62 0.42 0.24 1', '0.58 0.39 0.22 1', '0.66 0.45 0.26 1']
 PALE = ['0.93 0.82 0.62 1', '0.89 0.78 0.58 1', '0.96 0.86 0.66 1']
 
+def look_at(pos, target):
+    """MuJoCo camera xyaxes so the camera at pos looks at target (z up)."""
+    import math
+    f = [t - p for t, p in zip(target, pos)]
+    n = math.sqrt(sum(v * v for v in f)); f = [v / n for v in f]
+    x = [f[1], -f[0], 0.0]; n = math.hypot(x[0], x[1]); x = [v / n for v in x]  # right = f x up
+    y = [x[1] * f[2] - x[2] * f[1], x[2] * f[0] - x[0] * f[2], x[0] * f[1] - x[1] * f[0]]  # up = x x f
+    return " ".join(f"{v:.4f}" for v in x + y)
+
+
+# SECONDARY CAMERA (user's clamp-mounted webcam, docs/images/camera-9192.jpg): high and to the side,
+# looking down at the tower face where the puller grips. Rendered via snapshots / given to GPT-6.3-astra.
+AUX_POS, AUX_TARGET = (0.16, -0.26, 0.30), (0.05, 0.0, 0.08)
+AUX_CAM = f'    <camera name="aux" pos="{AUX_POS[0]} {AUX_POS[1]} {AUX_POS[2]}" xyaxes="{look_at(AUX_POS, AUX_TARGET)}" fovy="60"/>'
+
 bodies = []
 base = 0.0
 thick = {}
@@ -58,6 +73,7 @@ xml = f"""<mujoco model="jenga">
     <light pos="0 0 1.2" dir="0 0 -1" diffuse="0.8 0.8 0.8"/>
     <geom name="floor" size="0 0 0.05" type="plane" rgba="0.92 0.92 0.92 1" friction="0.6 0.01 0.001"/>
     <geom name="discard_zone" type="box" pos="0.0 0.16 0.0005" size="0.06 0.04 0.0005" rgba="0.3 0.7 0.3 0.5" contype="0" conaffinity="0"/>
+{AUX_CAM}
 {chr(10).join(bodies)}
   </worldbody>
 </mujoco>

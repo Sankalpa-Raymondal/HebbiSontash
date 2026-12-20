@@ -109,3 +109,9 @@ Every prompt given to Claude Code for this project, verbatim, in order. Append n
 71. > after gripping the block, you should ask the chat gpt ai 6.3 to move it back smoothly parallel to the other blocks so that it dos not interfere with other blocks.
 57. > help me ensure that the chatgpt 6.3 is working with the rua in the mujoco simulatio? please help me check. this is very important.
 72. > did it crash
+73. > this run2 failed because the block above it is pulled out. maybe the block is being pushed up a bit so it is pulled out. try to make it push down a bit while moving out. maybe another block needs to be pulled.
+74. > ignore my previous prompt. i let you figure this out on your own. go go go go lgo 
+> run a reinforcement learning experiment on your own, 
+> keep the rules as the same as jenga. get the rules from internet. 
+> run around 30 mins of training. olet me know.
+75. > maybe dont need to show the simulation? so that this runs faster?
