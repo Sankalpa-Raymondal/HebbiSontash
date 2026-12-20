@@ -9,8 +9,13 @@ import run  # noqa: E402  (RUA's plant entrypoint)
 from settings import MujocoSettings  # noqa: E402
 
 
+import os  # noqa: E402
+
+SCENE = os.environ.get("SCENE", "cup")  # cup | throw
+
+
 class CupSettings(MujocoSettings):
-    environment: Path = HERE / "environment_cup.xml"
+    environment: Path = HERE / f"environment_{SCENE}.xml"
 
 
 run.MujocoSettings = CupSettings
@@ -18,7 +23,6 @@ run.MujocoSettings = CupSettings
 # --view opens MuJoCo's 3D window (macOS: must run under mjpython).
 VIEW = "--view" in sys.argv
 # RECORD_VIDEO=path.mp4 renders the overview camera to a video (~30 fps).
-import os  # noqa: E402
 
 RECORD = os.environ.get("RECORD_VIDEO")
 if VIEW:
@@ -42,8 +46,12 @@ def _serve_plants_tracking_cup(model, data, arms, socket_directory, after_step=N
         width, height = 960, 720
         renderer = mujoco.Renderer(model, height, width)
         cam = mujoco.MjvCamera()
-        cam.azimuth, cam.elevation, cam.distance = 140, -28, 0.75
-        cam.lookat[:] = [0.15, 0.0, 0.04]
+        if SCENE == "throw":  # wider shot: overhead wind-up through to the landing zone
+            cam.azimuth, cam.elevation, cam.distance = 120, -18, 1.25
+            cam.lookat[:] = [0.17, -0.03, 0.17]
+        else:
+            cam.azimuth, cam.elevation, cam.distance = 140, -28, 0.75
+            cam.lookat[:] = [0.15, 0.0, 0.04]
         # Fragmented MP4 stays playable even if the plant is killed mid-recording.
         ffmpeg = subprocess.Popen(
             ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
@@ -62,11 +70,20 @@ def _serve_plants_tracking_cup(model, data, arms, socket_directory, after_step=N
         viewer.cam.azimuth, viewer.cam.elevation, viewer.cam.distance = 135, -25, 0.8
         viewer.cam.lookat[:] = [0.15, 0.0, 0.05]
     out = Path(socket_directory) / "cup.json"
+    traj = (Path(socket_directory) / "cup_traj.jsonl").open("w", buffering=1)
+    gripper_body = model.body("arm_gripper_link").id
     steps = 0
 
     def step():
         nonlocal steps
         steps += 1
+        if steps % 4 == 0:
+            traj.write(json.dumps({
+                "t": round(float(data.time), 3),
+                "cup": [round(float(v), 4) for v in data.xipos[body]],
+                "grip_pos": [round(float(v), 5) for v in data.xpos[gripper_body]],
+                "grip_mat": [round(float(v), 5) for v in data.xmat[gripper_body]],
+            }) + "\n")
         if steps % 40 == 0:
             state = {"cup_xyz": [round(float(v), 4) for v in data.xpos[body]]}
             # Jaw geometry in world frame, so scripts can center the jaw gap on the cup.

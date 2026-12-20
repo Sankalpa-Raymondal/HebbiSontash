@@ -31,3 +31,16 @@ Every prompt given to Claude Code for this project, verbatim, in order. Append n
     > 1. you need to make a better model of the cup. 
     > 2. focus on this. the arm actually should go around the stupid cup. you are going through it. to grab it, you need to mention that you have to grab it from outside. 
     > go go gog og
+21. > good job, now add some challenge to. do kinematic analysis, and then throw the cup up so that it lands in the green area.
+22. > wifi changed, just letting you know
+23. > also, make the throw an under arm throw! dont make the whole arm swing back!
+24. > https://github.com/Hebbian-Robotics/rua/blob/main/docs/cloud-quickstart.md#open-the-viewer
+    > go to my safari and check if this robot arm worksl
+25. > how on earth to make it move?
+26. > (pasted) uv run rua auth login -> error: Failed to spawn: rua (ran from Hackathon/ instead of HebbiSontash/)
+27. > guide me step by step . (pasted: rua arms robots -> host4-robot1, arm host4-robot1-arm1, disabled, wrist camera host4_arm1_wrist)
+28. > (pasted) rua connect -> connected, session active; rua enable -> error: required <ARM>
+29. > (pasted) rua enable host4-robot1-arm1 -> completed (pan now 1.2 deg)
+30. > (pasted) gripper_test.py -> HTTP 401: Sign in to access shared Workspaces
+31. > document all that has been, even where i got stuck. 
+    > uv run python app/gripper_test.py

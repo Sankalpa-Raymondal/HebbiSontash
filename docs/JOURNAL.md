@@ -1,0 +1,68 @@
+# Build journal: HebbiSontash
+
+Physical AI Hackathon by Hebbian Robotics × OpenAI, Lorong AI Singapore, 2026-12-20.
+This is what we did, in order, including every place we got stuck and how we got unstuck.
+Every prompt given to Claude Code is in [PROMPTS.md](PROMPTS.md).
+
+---
+
+## 1. Research and requirements (~09:20)
+- Read the [Luma page](https://luma.com/8lkh4gy4) and the [RUA repo](https://github.com/Hebbian-Robotics/rua). Requirements are in [REQUIREMENTS.md](REQUIREMENTS.md).
+- **Rules:** we must use the RUA SDK and OpenAI models. Submissions are due **17:00 sharp**: a 1-min public YouTube video, LinkedIn and X posts, a public GitHub repo, and a team one-liner.
+- **Gotcha:** the Hebbian website described the *previous* (Gemini) edition. The Luma page is the source of truth.
+
+## 2. Tooling (~09:30)
+- Installed uv, Rust, protobuf, ffmpeg and the Supabase CLI via Homebrew/rustup, and cloned RUA into `vendor/rua` (gitignored).
+- **Stuck: Wi-Fi/DNS blips.** `github.com` failed to resolve once. A retry fixed it.
+- **Stuck: the SDK crashed on import under Python 3.12** (`NativeInteractiveJob` missing). The SDK claims `>=3.12`, but a class-body annotation needs Python 3.14's lazy annotations. **Fix: use Python 3.14.** We tried 0.2.7; it has the same bug.
+- Created the three Claude Code agents in `.claude/agents/`: project-manager, simulation-expert and hardware-expert.
+- Created the public repo, the credit-budget rule (CLAUDE.md) and this prompt log.
+
+## 3. Building the RUA server and simulator (~09:45)
+- **Stuck: the first editable build failed** (maturin). It was racing a parallel cargo build. Rerunning it alone worked.
+- **Stuck: `server.json` format changed on RUA `main`.** The docs still show `controllers` in `server.json`, but the server rejects that. **Fix:** `server.json` is now just `{"files_directory": "profiles"}`. The controller is provisioned via `rua operator controllers apply main sim/provision/main.json`, using a management token (`~/.config/rua-hack/operator-token`).
+- **Stuck: `profile` must be one string, and the file must live inside `files_directory`.** Fixed with `sim/profiles/sim-soft.toml`.
+- **Stuck: the MuJoCo fixture only simulates the soft-gripper model**, not the stock gripper. The sim uses the soft gripper; the Cartesian code is the same either way.
+- **Stuck: the server doesn't reopen the plant socket after the plant restarts.** `scripts/sim.sh` now restarts both together, with pid files.
+- **Stuck: `pkill -f` killed our own shell** because the command text matched. Switched to pid files.
+- **Stuck: an empty bash array plus `set -u` on macOS bash 3.2.** Fixed with `${ARGS[@]+"${ARGS[@]}"}`.
+
+## 4. Simulated pick-and-place (~10:00 to 10:40)
+- `app/pick_cup.py`: a scripted pick with no LLM calls. It previews every pose before moving.
+- **Stuck: poses unreachable top-down.** A probe showed top-down tool height tops out around 7 cm at about 20 cm reach, and jaw yaw aligned with the reach direction hits the wrist-roll limit. **Fix:** yaw 90°, hover at 7.5 cm.
+- **Stuck: the gripper never opened from the rest pose**, yet the job still said "completed". **Fix:** open only after rising to the hover point, and check the measured opening before descending.
+- **Stuck: the cup slipped and tipped.** Raised the sim grip force (0.1 to 0.5 to 1.0, sim only) and tried a narrower cup. Still failed.
+- **Breakthrough (the user's insight): "grab it from outside, you're going through it."** We logged the jaw geometry from MuJoCo. The SO-101 has a **fixed jaw about 1.9 cm off the tool point**, and only the moving jaw opens (about 6.2 cm). The open gap is centred about 2.1 cm off the tool point, so we were driving the fixed jaw into the cup wall. **Fix:** shift the tool 2.1 cm along the jaw axis (`--jaw-offset 0.021`), so both jaws straddle the cup.
+- Built a **hollow cup** (base plus a 16-segment wall, 3.2 cm wide, 5.5 cm tall).
+- **Result:** the cup is picked and placed upright within about 7 mm. Videos: `media/sim_pick_cup.mp4` and `media/sim_pick_cup_halfspeed.mp4`.
+
+## 5. Throwing the cup (in progress)
+- `sim/throw_analysis.py`: kinematic analysis. Forward kinematics and the Jacobian come from the MuJoCo model, combined with projectile flight and a search over release pose, swing direction and speed, within joint limits and floor clearance. **Validated:** forward kinematics predicts the held cup at exactly the measured (0.200, 0.106, 0.063).
+- **Stuck: zero velocities.** `mj_jac` needs `mj_comPos` first.
+- **Stuck: inverted pan sign.** `shoulder_pan` is positive toward −Y.
+- **Stuck: the first plan was an overhead throw.** It missed by 18 cm. The logs showed the hand reached only 0.65 of the planned 1.49 m/s.
+- **Root cause:** a **release waypoint makes the planner slow down** to check tracking. Without a waypoint, the swing reached 1.41 m/s (95% of the model), so the kinematic model is right. Adding `at_seconds` to the waypoint doesn't help. Acceleration above 5 rad/s² is refused by the profile.
+- **New design (underarm, per the user):** no waypoint. The step-level gripper opening starts *with* the move, on the same speed/accel profile, so the jaws clear the cup after about 0.285 rad of travel. The wind-up is only that travel; no swinging back.
+- **Finding:** the arm's best underarm toss is a **lob of about 13 cm** (1.1–1.3 m/s at 60–70°), released about 33 cm out and landing about 46 cm out. The landing zone has moved to (0.46, −0.12). The analysis still needs its search narrowed to that envelope, then a calibration throw.
+
+## 6. Real arm via RUA Cloud (~11:00)
+Setup: the arm (Hebbian SO-101 with wrist camera) connects to a Raspberry Pi, which connects to RUA Cloud. Photos are in `docs/images/`.
+
+| Step | Command | Result |
+|---|---|---|
+| Sign in | `uv run rua auth login` | **Stuck:** ran from `Hackathon/` and got "Failed to spawn: rua". **Fix:** `cd HebbiSontash` first. Then OK. |
+| Find robot | `uv run rua arms robots` | `host4-robot1`, arm `host4-robot1-arm1`, wrist camera `host4_arm1_wrist`, feedback fresh |
+| Select | `uv run rua select 3d149667-fbae-4efb-bb98-32cd58b5730f` | Uses `api.hebbianrobotics.com` |
+| State | `uv run rua state` | Disabled, no faults, folded rest pose |
+| Connect | `uv run rua connect` | Session active (recording on) |
+| Enable | `uv run rua enable` | **Stuck:** needs the arm name. `uv run rua enable host4-robot1-arm1` worked; the arm now holds its pose. The pan read −12.5° before and +1.2° after. |
+| Python access | `app/gripper_test.py` | **Stuck:** `HTTP 401: Sign in to access shared Workspaces`. The SDK does **not** read `RUA_API_TOKEN` from the environment; it must be passed as `RuaClient(bearer_token=...)`. **Fix:** `app/cloud.py` (`cloud.client()`) gets a token from `rua auth token`. A read-only state check now works. |
+| First motion | `uv run python app/gripper_test.py` | **Pending.** The arm's last command is still `enable`, so the gripper test hasn't reached the arm yet. |
+
+**Safety routine:** clear about 40 cm around the arm, keep a hand on power, and use `uv run rua stop` to halt. `uv run rua disable` returns to rest and turns torque off.
+
+## Next
+1. Gripper test on the real arm, then `pick_cup.py --dry-run` on the real arm, then a slow real pick (`--speed 0.25`). The jaw offset needs re-measuring on the real gripper.
+2. Finish the underarm throw in the sim, then try it carefully on hardware.
+3. An OpenAI agent layer (required) and a Supabase run log (sponsor judge).
+4. 15:30 onwards: video, posts, submission.

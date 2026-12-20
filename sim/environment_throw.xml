@@ -1,0 +1,44 @@
+<!-- Floor/light/sky from RUA examples/mujoco_sim/environment.xml (Apache-2.0), plus a cup and a target coaster. -->
+<mujoco model="server">
+  <visual>
+    <headlight diffuse="0.6 0.6 0.6" ambient="0.3 0.3 0.3" specular="0 0 0"/>
+    <rgba haze="0.15 0.25 0.35 1"/>
+    <global azimuth="160" elevation="-20" offwidth="1280" offheight="960"/>
+  </visual>
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.3 0.5 0.7" rgb2="0 0 0" width="512" height="3072"/>
+    <texture type="2d" name="floor" builtin="checker" mark="edge" rgb1="0.2 0.3 0.4" rgb2="0.1 0.2 0.3"
+      markrgb="0.8 0.8 0.8" width="300" height="300"/>
+    <material name="floor" texture="floor" texuniform="true" texrepeat="5 5" reflectance="0.2"/>
+  </asset>
+  <worldbody>
+    <light pos="0 0 3.5" dir="0 0 -1" directional="true"/>
+    <geom name="floor" size="0 0 0.05" type="plane" material="floor"/>
+    <!-- Hollow cup: 3.2 cm outer diameter, 5.5 cm tall, 2.5 mm walls, ~25 g. Pick at (0.20, 0.10). -->
+    <body name="cup" pos="0.20 0.10 0">
+      <freejoint name="cup_free"/>
+      <geom name="cup_base" type="cylinder" pos="0 0 0.002" size="0.016 0.002" mass="0.006" rgba="0.95 0.45 0.1 1" friction="1.5 0.02 0.001" condim="4"/>
+      <geom name="cup_wall0" type="box" pos="0.01475 0.00000 0.0275" euler="0 0 0.00000" size="0.00125 0.00317 0.0275" mass="0.0012" rgba="0.95 0.45 0.1 1" friction="1.5 0.02 0.001" condim="4"/>
+      <geom name="cup_wall1" type="box" pos="0.01363 0.00564 0.0275" euler="0 0 0.39270" size="0.00125 0.00317 0.0275" mass="0.0012" rgba="0.95 0.45 0.1 1" friction="1.5 0.02 0.001" condim="4"/>
+      <geom name="cup_wall2" type="box" pos="0.01043 0.01043 0.0275" euler="0 0 0.78540" size="0.00125 0.00317 0.0275" mass="0.0012" rgba="0.95 0.45 0.1 1" friction="1.5 0.02 0.001" condim="4"/>
+      <geom name="cup_wall3" type="box" pos="0.00564 0.01363 0.0275" euler="0 0 1.17810" size="0.00125 0.00317 0.0275" mass="0.0012" rgba="0.95 0.45 0.1 1" friction="1.5 0.02 0.001" condim="4"/>
+      <geom name="cup_wall4" type="box" pos="0.00000 0.01475 0.0275" euler="0 0 1.57080" size="0.00125 0.00317 0.0275" mass="0.0012" rgba="0.95 0.45 0.1 1" friction="1.5 0.02 0.001" condim="4"/>
+      <geom name="cup_wall5" type="box" pos="-0.00564 0.01363 0.0275" euler="0 0 1.96350" size="0.00125 0.00317 0.0275" mass="0.0012" rgba="0.95 0.45 0.1 1" friction="1.5 0.02 0.001" condim="4"/>
+      <geom name="cup_wall6" type="box" pos="-0.01043 0.01043 0.0275" euler="0 0 2.35619" size="0.00125 0.00317 0.0275" mass="0.0012" rgba="0.95 0.45 0.1 1" friction="1.5 0.02 0.001" condim="4"/>
+      <geom name="cup_wall7" type="box" pos="-0.01363 0.00564 0.0275" euler="0 0 2.74889" size="0.00125 0.00317 0.0275" mass="0.0012" rgba="0.95 0.45 0.1 1" friction="1.5 0.02 0.001" condim="4"/>
+      <geom name="cup_wall8" type="box" pos="-0.01475 0.00000 0.0275" euler="0 0 3.14159" size="0.00125 0.00317 0.0275" mass="0.0012" rgba="0.95 0.45 0.1 1" friction="1.5 0.02 0.001" condim="4"/>
+      <geom name="cup_wall9" type="box" pos="-0.01363 -0.00564 0.0275" euler="0 0 3.53429" size="0.00125 0.00317 0.0275" mass="0.0012" rgba="0.95 0.45 0.1 1" friction="1.5 0.02 0.001" condim="4"/>
+      <geom name="cup_wall10" type="box" pos="-0.01043 -0.01043 0.0275" euler="0 0 3.92699" size="0.00125 0.00317 0.0275" mass="0.0012" rgba="0.95 0.45 0.1 1" friction="1.5 0.02 0.001" condim="4"/>
+      <geom name="cup_wall11" type="box" pos="-0.00564 -0.01363 0.0275" euler="0 0 4.31969" size="0.00125 0.00317 0.0275" mass="0.0012" rgba="0.95 0.45 0.1 1" friction="1.5 0.02 0.001" condim="4"/>
+      <geom name="cup_wall12" type="box" pos="-0.00000 -0.01475 0.0275" euler="0 0 4.71239" size="0.00125 0.00317 0.0275" mass="0.0012" rgba="0.95 0.45 0.1 1" friction="1.5 0.02 0.001" condim="4"/>
+      <geom name="cup_wall13" type="box" pos="0.00564 -0.01363 0.0275" euler="0 0 5.10509" size="0.00125 0.00317 0.0275" mass="0.0012" rgba="0.95 0.45 0.1 1" friction="1.5 0.02 0.001" condim="4"/>
+      <geom name="cup_wall14" type="box" pos="0.01043 -0.01043 0.0275" euler="0 0 5.49779" size="0.00125 0.00317 0.0275" mass="0.0012" rgba="0.95 0.45 0.1 1" friction="1.5 0.02 0.001" condim="4"/>
+      <geom name="cup_wall15" type="box" pos="0.01363 -0.00564 0.0275" euler="0 0 5.89049" size="0.00125 0.00317 0.0275" mass="0.0012" rgba="0.95 0.45 0.1 1" friction="1.5 0.02 0.001" condim="4"/>
+    </body>
+    <!-- Landing zone for the throw: 12 cm green disc at (0.46, -0.12), beyond the arm's reach. -->
+    <geom name="landing_zone" type="cylinder" pos="0.46 -0.12 0.0005" size="0.06 0.0005"
+          rgba="0.2 0.85 0.3 0.7" contype="0" conaffinity="0"/>
+    <geom name="bullseye" type="cylinder" pos="0.46 -0.12 0.0008" size="0.015 0.0005"
+          rgba="1 1 1 0.8" contype="0" conaffinity="0"/>
+  </worldbody>
+</mujoco>

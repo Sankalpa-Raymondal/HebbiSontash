@@ -27,6 +27,8 @@ Gotchas we hit:
 - Top-down reach tops out ~7 cm high at ~20 cm reach; jaw yaw aligned with the reach direction is unreachable — use 90°.
 - From the rest pose the jaws can be blocked and a gripper job still says "completed" — `pick_cup.py` checks measured opening.
 
+Full build log incl. every blocker: [docs/JOURNAL.md](docs/JOURNAL.md)
+
 ## Our setup
 | Arm (Hebbian SO-101, wrist camera, table clamp) | Raspberry Pi controller |
 |---|---|
