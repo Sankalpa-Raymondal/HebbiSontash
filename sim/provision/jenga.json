@@ -1,0 +1,7 @@
+{
+  "deployment": { "mode": "simulator" },
+  "arms": {
+    "pusher": { "source": "profile", "profile": "sim-jenga.toml", "profile_arm": "pusher" },
+    "puller": { "source": "profile", "profile": "sim-jenga.toml", "profile_arm": "puller" }
+  }
+}

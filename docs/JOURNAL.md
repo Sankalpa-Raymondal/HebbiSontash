@@ -98,3 +98,34 @@ Setup: the arm (Hebbian SO-101 with wrist camera) connects to a Raspberry Pi, wh
 - A USB webcam ("Streaming Webcams", 1280×720) is plugged into the laptop. `app/extcam.py snap|record` saves to `runs/real/`, and code can use `extcam.start(path)` / `extcam.stop(proc)`. The device is found by name, not index.
 - First vantage check (`runs/real/extcam_check.jpg`): **not good yet.** The camera looks straight down from just above the arm, which fills about half the frame. The base and gripper are cut off, the cup sits at the right edge next to a phone, and a rising arm will block the view and could hit the camera.
 - **The camera now streams to RUA Cloud.** `uv run rua camera invite overhead --robot host4-robot1` printed a private LiveKit Cameras URL. We opened it in the browser, picked Streaming Webcams and started publishing. `uv run rua camera snapshot overhead` returned a 1280×720 frame through the cloud (`runs/real/overhead.jpg`), so any teammate can now see the real setup. Setup steps are in the README under "Add an extra camera to the cloud robot". Each invite token lasts 1 hour, so re-run `camera invite` when it expires.
+
+## 9. Two-arm Jenga (sim) — errors so far
+Goal (user): two SO-101s play Jenga; 9-level tower (27 blocks, 7.5 x 2.5 x 1.5 cm, criss-cross
+levels); remove 3 blocks. Strategy: PUSHER pokes the middle block of an even level out one end,
+PULLER pinches the stub on the other side and draws it out. Files: `sim/make_jenga.py`,
+`sim/run_jenga.py`, `sim/profiles/sim-jenga.toml`, `sim/provision/jenga.json`, `app/jenga.py`.
+Run: `SCENE=jenga ./scripts/sim.sh` then `RUA_LOCAL=1 uv run python app/jenga.py [--reset] [--mu 0.45]`.
+
+| # | Error | Cause | Fix |
+|---|---|---|---|
+| 1 | Switching sim from 1 arm to 2 → HTTP 412 "Configuration changed" | controller already provisioned with 1 arm | separate config dir per scene (`configurations-jenga`) |
+| 2 | Tower knocked over at startup | arms at x=±0.20 rest with fingertips at x≈±0.04 = inside the tower | bases moved apart |
+| 3 | Every horizontal "poke" pose refused | tool is ~10 cm long; SO-101 only holds a horizontal finger 26–32 cm from its pan axis | pusher at x=-0.36, puller at x=+0.40 |
+| 4 | Poses "not reachable" by 0.5 mm | the tool sits 0.57 mm off the arm's swing plane | aim the heading 0.57 mm to the side; accept <2.5 mm |
+| 5 | Pusher's open jaw swung UP/DOWN through the tower | exactly-horizontal approach makes jaw yaw undefined (reference = world X ∥ approach) | tilt pusher 89° instead of 90° |
+| 6 | Pusher stalled, wrist tracking error | fingertip dragging on the table from the rest pose | go to an upright ready pose first |
+| 7 | **"Exploding bricks"** (`media/jenga_collapse.mp4`) | finger friction was MuJoCo default 1.0 (max rule) + very stiff block contacts → finger sank in, solver fired blocks apart | block `priority=1` so wood friction applies to finger contacts; default contact stiffness |
+| 8 | Push > 18 mm collapsed tower (before fix 7) | sticky finger wedged between levels | after fix 7: 30 mm push → 22 mm stub, tower OK |
+| 9 | Puller closed on nothing (opening 0.02) | 11 mm stub too short for the fingertips | longer push (22 mm stub) → grip OK (opening 0.205) |
+| 10 | Puller pose 1.4 mm off at jaw yaw 0 | same swing-plane offset, other side | puller uses yaw 180 |
+| 11 | **OPEN: tower collapses during "pull straight out"** — neighbour jb_6_0 dragged 18 mm | block likely rotates in the short pinch and swings into its neighbour / pull path drifts in y | next: pull slower, grip deeper, check heading drift |
+
+Friction: wood-on-wood 0.25–0.5 (Jenga maple ≈0.4–0.5). Tried 0.3 / 0.45 / 0.6 — after fix 7 the
+push is fine at all three; default 0.45. Tower does not drift when idle (0.0 mm over 60 s).
+
+Safety/speed added at the user's request: **early termination** — a watchdog polls the tower 10x/s and
+stops BOTH arms the moment any other block moves >15 mm or ±6 mm vertically, then saves
+`runs/sim/jenga_collapsed.jpg`. **`--reset`** rebuilds the tower inside the running sim (no restart),
+`--mu` changes friction live → one try ≈1 min instead of ≈2.5 min.
+User also asked whether the levels were criss-crossed: they were (verified from block positions),
+but same-coloured blocks made it look like one brick → even levels now dark wood, odd levels pale.

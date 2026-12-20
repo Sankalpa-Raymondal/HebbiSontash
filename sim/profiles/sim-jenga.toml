@@ -1,0 +1,20 @@
+# Two SO-101s facing each other across a Jenga tower at the origin.
+# pusher at x=-0.36 facing +x; puller at x=+0.40 facing -x (yaw pi).
+# Far apart on purpose: a horizontal finger needs the wrist ~10 cm behind the target, which the
+# SO-101 only reaches ~26-32 cm from its pan axis.
+extends = ["so101-sim-only-no-real-arm", "so101-soft-gripper-camera-assembly"]
+name = "so101-jenga-mujoco"
+arms = ["pusher", "puller"]
+
+[base_poses.pusher]
+position_meters = [-0.36, 0.0, 0.0]
+yaw_radians = 0.0
+
+[base_poses.puller]
+position_meters = [0.40, 0.0, 0.0]
+yaw_radians = 3.141592653589793
+
+[gripper]
+force_fraction = 1.0
+# Sim only: TPU pads are visual-only; close the rigid jaws to the URDF limit (see JOURNAL #8).
+closed_position_radians = -0.17

@@ -75,3 +75,9 @@ Every prompt given to Claude Code for this project, verbatim, in order. Append n
 52. > there is a tool called rua camera invite, help me publish to rua cloud please
 53. > it's live, take a snapshot to check
     > add instructions and push to github please, so others can learn from it.
+54. > what is extcam? and what are the pending tasks?
+48. > good job till now. now we want to work on a jenga robot. we have two robot arms which we plan to use to play jenga. make a simulation of a jenga tower. understand how jenga works first. use simulation to remove 3 blocks from a tower that is 9 blocks high
+49. > record the exploding brick thing. and then remember to put friction in the blocks please. you can try a few friction settings. these are wooden blocks. yu can approximate the frictions.
+50. > make an early termination rule where if the jenga blocks collapse we stop
+51. > and look for ways to accelerate development.
+52. > the thing fell, so terminate it. the alignment of jenga is a criss cross setting did you do it? i see all of them in the same line. make a docuentation of the error.

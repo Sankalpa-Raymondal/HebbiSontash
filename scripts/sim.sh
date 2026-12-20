@@ -16,7 +16,7 @@ for f in "$CONF/server.pid" "$CONF/plant.pid"; do [ -f "$f" ] && kill "$(cat "$f
 cd "$RUA"
 [ -x target/debug/hebbian-rua-server ] || cargo build --locked -p hebbian-rua-server
 target/debug/hebbian-rua-server serve --local-only-no-remote-cameras \
-  --config "$ROOT/sim/server.json" --configuration-directory "$CONF/configurations" \
+  --config "$ROOT/sim/server.json" --configuration-directory "$CONF/configurations$([ "${SCENE:-cup}" = jenga ] && echo -jenga)" \
   --work-directory "$WORK" --simulator-connect-seconds 600 > "$WORK/server.log" 2>&1 &
 SERVER=$!; echo $SERVER > "$CONF/server.pid"
 trap 'kill $SERVER ${PLANT:-} 2>/dev/null' EXIT
@@ -24,12 +24,14 @@ until grep -q "HTTP on" "$WORK/server.log"; do sleep 1; done
 
 # Provision the sim controller once (stored in $CONF/configurations); re-apply if it changed.
 cd "$ROOT"
-uv run rua operator controllers show main >/dev/null 2>&1 || uv run rua operator controllers apply main sim/provision/main.json >/dev/null
+# SCENE=jenga uses two arms (sim/provision/jenga.json); everything else the single arm.
+PROVISION=sim/provision/main.json; [ "${SCENE:-cup}" = jenga ] && PROVISION=sim/provision/jenga.json
+uv run rua operator controllers show main >/dev/null 2>&1 || uv run rua operator controllers apply main "$PROVISION" >/dev/null
 until grep -q "plant sockets are ready" "$WORK/server.log"; do sleep 1; done
 
 cd "$RUA"
 if [ "${VIEW:-1}" = 1 ]; then PY=(.venv/bin/mjpython); ARGS=(--view); else PY=(uv run --locked python); ARGS=(); fi
-"${PY[@]}" "$ROOT/sim/run_cup.py" --socket-directory "$WORK" ${ARGS[@]+"${ARGS[@]}"} > "$WORK/plant.log" 2>&1 &
+"${PY[@]}" "$ROOT/sim/$([ "${SCENE:-cup}" = jenga ] && echo run_jenga.py || echo run_cup.py)" --socket-directory "$WORK" ${ARGS[@]+"${ARGS[@]}"} > "$WORK/plant.log" 2>&1 &
 PLANT=$!; echo $PLANT > "$CONF/plant.pid"
 cd "$ROOT"
 until uv run rua state --raw 2>/dev/null | grep -q measured_joints; do sleep 2; done
